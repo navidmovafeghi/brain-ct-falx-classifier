@@ -1,0 +1,3799 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Falx-Level CT Classifier — Pipeline Report</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&amp;family=Instrument+Serif:ital@0;1&amp;family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&amp;display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-muted: #f1f5f9;
+    --surface-soft: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --green: #059669;
+    --green-soft: #d1fae5;
+    --amber: #b45309;
+    --amber-soft: #fef3c7;
+    --red: #dc2626;
+    --text: #0f172a;
+    --text2: #475569;
+    --text3: #64748b;
+    --mono: 'DM Mono', monospace;
+    --serif: 'Instrument Serif', Georgia, serif;
+    --sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  /*
+  ═══════════════════════════════════════════════════════════════════════════
+  TYPOGRAPHIC HIERARCHY SYSTEM
+  ═══════════════════════════════════════════════════════════════════════════
+  
+  Level 0: Document Title (h1)
+    └─ 44px serif, document header only
+  
+  Level 1: Main Section Headers (h2)
+    └─ 48px → 32px serif, with section numbers (01, 02, 03...)
+       Examples: "Raw Data & Dataset Analysis and Interpretation", "Task Definition", "Experiments"
+  
+  Level 2: Subsection Headers (h3)
+    └─ 18px sans-serif bold, within main sections
+       Examples: "Raw Data", "Scanner Sources", "Class Definitions"
+  
+  Level 3: Experiment Page Title (.experiment-page h2)
+    └─ 38px → 28px serif, inside experiment tab panels
+       Examples: "Experiment 1 — EfficientNet-B0 Baseline"
+  
+  Level 4: Experiment Section Headers (.experiment-block > h3)
+    └─ 16px sans-serif bold, blue, with numbered badge
+       Examples: "Preprocessing", "Data Split", "Architecture"
+  
+  Level 5: Experiment Subsection Headers (.experiment-block h4)
+    └─ 14px sans-serif bold, green, with dot marker
+       Examples: "Output Format", "How We Trained", "Classification Head"
+  
+  Level 6: Minor Headings (.experiment-block h5)
+    └─ 13px sans-serif semibold
+       Examples: Used within diagnosis reports or nested content
+  
+  ═══════════════════════════════════════════════════════════════════════════
+  */
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.68;
+    font-weight: 400;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header,
+  main,
+  footer,
+  .nav-inner {
+    width: min(100% - 48px, 1040px);
+    margin-inline: auto;
+  }
+
+  header {
+    padding: 56px 0 34px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-inner { max-width: 780px; }
+
+  .header-tag,
+  .section-num,
+  .meta-label,
+  .card-label,
+  .step-tag,
+  .exp-table-title,
+  .exp-count,
+  .footer-note,
+  .version-badge,
+  nav a {
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .header-tag {
+    color: var(--accent);
+    font-size: 11px;
+    margin-bottom: 14px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  p { margin-top: 0; }
+
+  /* LEVEL 0: Document Title */
+  h1 {
+    margin-bottom: 14px;
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: clamp(2.4rem, 7vw, 4.4rem);
+    font-weight: 400;
+    line-height: 0.98;
+    letter-spacing: 0;
+  }
+
+  h1 em { color: var(--accent); }
+
+  header p {
+    max-width: 680px !important;
+    color: var(--text2) !important;
+    font-size: 15px !important;
+    line-height: 1.75;
+  }
+
+  .header-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-top: 28px;
+  }
+
+  .meta-item {
+    padding: 14px 0 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .meta-label {
+    display: block;
+    color: var(--text3);
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+
+  .meta-value {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .status-badge,
+  .tag-blue,
+  .tag-green,
+  .tag-amber,
+  .version-badge {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .status-badge {
+    padding: 3px 10px;
+    color: var(--green);
+    background: var(--green-soft);
+    border-color: #a7f3d0;
+  }
+
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(248, 250, 252, 0.94);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+  }
+
+  .nav-inner {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 8px 0;
+  }
+
+  nav a {
+    flex: 0 0 auto;
+    color: var(--text3);
+    text-decoration: none;
+    font-size: 10px;
+    padding: 6px 9px;
+    border-radius: 999px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  nav a:hover {
+    background: var(--surface-muted);
+    color: var(--accent);
+  }
+
+  main { padding-bottom: 56px; }
+
+  .section {
+    padding: 56px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section:last-child { border-bottom: 0; }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .section-kicker {
+    max-width: 820px;
+    margin-bottom: 32px;
+    color: var(--text2);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .section-num {
+    color: var(--accent);
+    font-size: 11px;
+    min-width: 28px;
+  }
+
+  /* LEVEL 1: Main Section Headers (Raw Data, Task, Evaluation, Experiments, Comparison) */
+  h2 {
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+
+  /* LEVEL 2: Subsection Headers (within main sections, before experiments) */
+  h3 {
+    margin: 32px 0 12px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+  }
+
+  /* LEVEL 3: Experiment Tab Title (inside experiment page header) */
+  .experiment-page > .section-header h2 {
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    font-weight: 400;
+    line-height: 1.15;
+  }
+
+  /* LEVEL 6: Minor headings if needed */
+  .experiment-block h5 {
+    margin: 18px 0 8px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+  }
+
+  /* LEVEL 4: Experiment Section Headers - Visual Treatment */
+  .experiment-block > h3 {
+    scroll-margin-top: 86px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 42px 0 18px;
+    padding: 0 0 16px 0;
+    color: #1e40af;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid #dbeafe;
+    border-radius: 0;
+    box-shadow: none;
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+    text-transform: none;
+  }
+
+  .experiment-block > h3::before {
+    content: attr(data-step);
+    position: static;
+    transform: none;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: #ffffff;
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border: 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  }
+
+  .experiment-block > h3::after {
+    content: "";
+    display: block;
+    flex: 1 1 auto;
+    height: 2px;
+    min-width: 28px;
+    background: linear-gradient(90deg, #dbeafe, transparent);
+  }
+
+  /* LEVEL 5: Experiment Subsection Headers - Visual Treatment */
+  .experiment-block h4 {
+    scroll-margin-top: 86px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 24px 0 10px 48px;
+    padding: 0;
+    max-width: none;
+    color: #065f46;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+
+  .experiment-block h4::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--green);
+    box-shadow: 0 0 0 3px #d1fae5;
+  }
+
+  .experiment-block h4 + p,
+  .experiment-block h4 + .code-block,
+  .experiment-block h4 + .data-table,
+  .experiment-block h4 + .card-grid,
+  .experiment-block h4 + .cm-grid,
+  .experiment-block h4 + .finding,
+  .experiment-block h4 + .pipeline {
+    margin-left: 64px;
+  }
+
+  .nested-divider {
+    margin: 24px 0 8px 64px;
+    max-width: calc(100% - 64px);
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  /* Clickable experiment cards: one-row report card navigation */
+  .experiment-map {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 12px;
+    margin: 26px 0 34px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .experiment-map-node {
+    display: block;
+    min-height: 214px;
+    padding: 20px 18px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    text-decoration: none;
+    box-shadow: none;
+    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .experiment-map-node:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    background: #ffffff;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+  }
+
+  .experiment-map-index {
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0 0 8px;
+    color: var(--text3);
+    background: transparent;
+    border-radius: 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .experiment-map-label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1.04;
+    letter-spacing: 0;
+  }
+
+  .experiment-map-sub {
+    display: block;
+    margin-top: 0;
+    color: var(--text2);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  p {
+    max-width: 780px;
+    margin-bottom: 14px;
+    color: var(--text2);
+  }
+
+  strong { color: var(--text); font-weight: 650; }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin: 22px 0;
+  }
+
+  .card,
+  .step-content,
+  .result-card,
+  .finding,
+  .exp-table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .card { padding: 18px; }
+
+  .experiment-block {
+    margin: 28px 0;
+    padding: 32px 28px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .experiment-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    align-items: flex-start;
+    padding-bottom: 24px;
+    margin-bottom: 32px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .experiment-title {
+    margin-bottom: 8px;
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .experiment-subtitle {
+    max-width: 680px;
+    margin: 0;
+    color: var(--text2);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .experiment-status {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-family: var(--mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .experiment-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin: 18px 0;
+  }
+
+  .experiment-panel {
+    min-width: 0;
+  }
+
+  .card-label {
+    color: var(--text3);
+    font-size: 10px;
+    margin-bottom: 5px;
+  }
+
+  .card-value {
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: clamp(1.25rem, 3vw, 1.65rem);
+    font-weight: 500;
+    line-height: 1.2;
+    margin-bottom: 4px;
+  }
+
+  .card-sub,
+  .result-label,
+  .step-desc,
+  .class-pct,
+  .next-content p {
+    color: var(--text3);
+    font-size: 13px;
+  }
+
+  .pipeline { margin: 22px 0; }
+
+  .pipeline-step {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .step-connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .step-dot {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .step-line {
+    width: 1px;
+    min-height: 18px;
+    flex: 1;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  .pipeline-step:last-child .step-line { display: none; }
+
+  .step-content {
+    padding: 15px 17px;
+    margin-bottom: 14px;
+  }
+
+  .step-title,
+  .next-content strong {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .step-desc { max-width: none; margin-bottom: 0; }
+
+  .step-tag {
+    padding: 3px 8px;
+    margin-top: 8px;
+  }
+
+  .tag-blue,
+  .tag-green,
+  .tag-amber {
+    padding: 3px 8px;
+  }
+
+  .tag-blue { color: var(--accent); background: var(--accent-soft); border-color: #bfdbfe; }
+  .tag-green { color: var(--green); background: var(--green-soft); border-color: #a7f3d0; }
+  .tag-amber { color: var(--amber); background: var(--amber-soft); border-color: #fde68a; }
+
+  .code-block {
+    max-width: 100%;
+    margin: 16px 0;
+    padding: 16px 18px;
+    overflow-x: auto;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .code-block code {
+    display: block;
+    color: #334155;
+    background: transparent;
+    padding: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.75;
+    white-space: pre;
+  }
+
+  .code-block .cm { color: var(--text3); font-style: italic; }
+  .code-block .kw { color: var(--accent); }
+  .code-block .st { color: var(--green); }
+  .code-block .nm { color: var(--amber); }
+  .code-block .nb { color: #7c3aed; }
+
+  .data-table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 16px 0;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .data-table thead,
+  .data-table tbody,
+  .data-table tr { width: 100%; }
+
+  .data-table th,
+  .data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .data-table th {
+    color: var(--text3);
+    background: var(--surface-muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .data-table td { color: var(--text2); }
+  .data-table tr:last-child td { border-bottom: 0; }
+  .data-table tr:hover td { background: var(--surface-soft); }
+
+  .mono-cell {
+    color: #334155;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .split-bar {
+    display: flex;
+    height: 10px;
+    margin: 16px 0 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-muted);
+  }
+
+  .split-train { flex: 141; background: var(--accent); }
+  .split-val { flex: 36; background: var(--green); }
+
+  .split-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot-blue,
+  .dot-green { width: 8px; height: 8px; border-radius: 2px; }
+  .dot-blue { background: var(--accent); }
+  .dot-green { background: var(--green); }
+
+  .class-bars { margin: 16px 0; }
+
+  .class-row {
+    display: grid;
+    grid-template-columns: minmax(88px, 120px) minmax(80px, 1fr) 56px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .class-name {
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .class-bar-bg {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-muted);
+  }
+
+  .class-bar-fill { height: 100%; border-radius: 999px; }
+  .class-pct { text-align: right; font-family: var(--mono); }
+
+  .result-card { padding: 20px; }
+
+  .result-card.highlight {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+  }
+
+  .result-metric {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: clamp(1.65rem, 5vw, 2.35rem);
+    font-weight: 500;
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+
+  .result-metric.green { color: var(--green); }
+
+  .cm-grid {
+    display: inline-grid;
+    grid-template-columns: 76px repeat(3, minmax(72px, 90px));
+    gap: 3px;
+    max-width: 100%;
+    margin: 18px 0;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .cm-cell {
+    padding: 9px 8px;
+    border-radius: 6px;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  .cm-header,
+  .cm-row-label { color: var(--text3); font-size: 10px; }
+  .cm-header { display: flex; align-items: flex-end; justify-content: center; }
+  .cm-row-label { display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; }
+  .cm-diag { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .cm-off { color: var(--text3); background: var(--surface-muted); }
+  .cm-val { display: block; font-size: 15px; }
+  .cm-pct { color: inherit; font-size: 10px; opacity: 0.72; }
+
+  .finding {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .finding.green { border-left-color: var(--green); }
+  .finding.amber { border-left-color: var(--amber); }
+  .finding-icon { flex: 0 0 auto; font-size: 15px; line-height: 1.5; }
+  .finding-text { margin: 0; color: var(--text2); font-size: 13px; }
+  .finding-text strong { color: var(--text); }
+
+  .exp-table-wrap {
+    margin: 20px 0;
+    overflow: hidden;
+  }
+
+  .exp-table-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-soft);
+  }
+
+  .exp-table-title,
+  .exp-count { font-size: 11px; }
+  .exp-table-title { color: var(--text3); }
+  .exp-count { color: var(--accent); }
+
+  .next-step {
+    display: flex;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .next-step:last-child { border-bottom: 0; }
+
+  .next-num {
+    min-width: 24px;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding-top: 2px;
+  }
+
+  .next-content strong { display: block; margin-bottom: 4px; }
+  .next-content p { max-width: 100%; margin: 0; }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 28px 0 42px;
+    border-top: 1px solid var(--border);
+  }
+
+  .footer-note { color: var(--text3); font-size: 11px; }
+  .version-badge { color: var(--accent); background: var(--accent-soft); border-color: #bfdbfe; padding: 4px 10px; }
+
+  .divider {
+    height: 1px;
+    margin: 28px 0;
+    border: 0;
+    background: var(--border);
+  }
+
+  code {
+    padding: 2px 5px;
+    border-radius: 5px;
+    color: #1e40af;
+    background: #eff6ff;
+    font-family: var(--mono);
+    font-size: 0.84em;
+  }
+
+  ::selection { color: #ffffff; background: var(--accent); }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+  @media (max-width: 760px) {
+    header,
+    main,
+    footer,
+    .nav-inner { width: min(100% - 28px, 1040px); }
+
+    header { padding-top: 38px; }
+    .section { padding: 34px 0; }
+    .section-header { gap: 9px; }
+    .header-meta { grid-template-columns: 1fr 1fr; }
+    .card-grid,
+    .card-grid[style] { grid-template-columns: 1fr 1fr !important; }
+    .experiment-block { padding: 18px; }
+    .experiment-head,
+    .experiment-grid { grid-template-columns: 1fr; }
+    .experiment-head { display: grid; }
+    .pipeline-step { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; }
+    .step-content { padding: 14px; }
+    .class-row { grid-template-columns: 88px minmax(80px, 1fr) 48px; }
+  }
+
+  @media (max-width: 620px) {
+    body { font-size: 15px; }
+    .header-meta,
+    .card-grid,
+    .card-grid[style] { grid-template-columns: 1fr !important; }
+    .section-header { align-items: flex-start; }
+    .data-table th,
+    .data-table td { padding: 9px 10px; }
+    .cm-grid { grid-template-columns: 64px repeat(3, 72px); }
+    .experiment-map { grid-template-columns: 1fr; }
+    .experiment-map-node { min-height: 0; padding: 20px; }
+    .experiment-map-label { font-size: 24px; }
+    .experiment-block > h3 { 
+      padding-left: 0;
+      padding-bottom: 12px;
+      font-size: 15px; 
+    }
+    .experiment-block > h3::before { 
+      width: 28px; 
+      height: 28px; 
+      font-size: 10px;
+    }
+    .experiment-block h4,
+    .experiment-block h4 + p,
+    .experiment-block h4 + .code-block,
+    .experiment-block h4 + .data-table,
+    .experiment-block h4 + .card-grid,
+    .experiment-block h4 + .cm-grid,
+    .experiment-block h4 + .finding,
+    .experiment-block h4 + .pipeline { 
+      margin-left: 0; 
+    }
+    .nested-divider {
+      margin-left: 0;
+      max-width: 100%;
+    }
+  }
+
+
+
+  /* Option 1: page-like experiment sections inside one HTML file */
+  .experiment-page {
+    width: min(100% - 48px, 1180px);
+    margin: 56px auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #ffffff 72%, #f8fafc 100%);
+    box-shadow: 0 20px 70px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+    scroll-margin-top: 76px;
+  }
+
+  .experiment-page > .section-header {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 48px 38px 38px;
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+    background:
+      radial-gradient(circle at top right, rgba(37, 99, 235, 0.08), transparent 40%),
+      linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  }
+
+  .experiment-page > .section-header h2 {
+    margin: 0 auto;
+    max-width: 860px;
+  }
+
+  .experiment-page .experiment-block {
+    margin: 0;
+    padding: 32px 38px 42px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .experiment-page .experiment-head {
+    margin-bottom: 24px;
+    padding: 0 0 22px;
+  }
+
+  .experiment-page .experiment-map {
+    margin: 24px 0 34px;
+  }
+
+  .experiment-page .experiment-block > h3 {
+    scroll-margin-top: 92px;
+  }
+
+  @media print {
+    .experiment-page {
+      min-height: 100vh;
+      break-before: page;
+      page-break-before: always;
+      box-shadow: none;
+      border-radius: 0;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .experiment-page {
+      width: min(100% - 28px, 1180px);
+      margin: 34px auto;
+      border-radius: 12px;
+    }
+
+    .experiment-page > .section-header {
+      padding: 26px 22px 22px;
+    }
+
+    .experiment-page .experiment-block {
+      padding: 24px 22px 32px;
+    }
+  }
+
+
+
+  /* Option 2: tabbed experiment pages inside one HTML file */
+  .experiment-tabs {
+    scroll-margin-top: 76px;
+  }
+
+  .experiment-tab-list {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin: 24px 0 18px;
+  }
+
+  .experiment-tab-button {
+    cursor: pointer;
+    display: grid;
+    gap: 6px;
+    min-height: 112px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text2);
+    text-align: left;
+    font-family: var(--sans);
+    box-shadow: none;
+    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .experiment-tab-button span,
+  .experiment-tab-button em {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-style: normal;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .experiment-tab-button span { color: var(--text3); }
+  .experiment-tab-button strong {
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.06;
+  }
+  .experiment-tab-button em { color: var(--text3); }
+
+  .experiment-tab-button:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+  }
+
+  .experiment-tab-button.is-active {
+    border-color: #bfdbfe;
+    background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+    box-shadow: inset 0 3px 0 var(--accent), 0 12px 30px rgba(37, 99, 235, 0.08);
+  }
+
+  .experiment-tab-button.is-active span,
+  .experiment-tab-button.is-active em { color: var(--accent); }
+
+  .experiment-tab-panels {
+    margin-top: 18px;
+  }
+
+  .experiment-tabs .experiment-page {
+    display: none;
+    width: 100%;
+    margin: 0;
+  }
+
+  .experiment-tabs .experiment-page.is-active {
+    display: block;
+  }
+
+  .placeholder-panel {
+    padding: 22px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+    background: var(--surface-soft);
+  }
+
+  .placeholder-panel h3 {
+    margin-top: 0;
+  }
+
+  @media (max-width: 980px) {
+    .experiment-tab-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 620px) {
+    .experiment-tab-list { grid-template-columns: 1fr; }
+    .experiment-tab-button { min-height: 0; }
+  }
+
+  @media print {
+    .experiment-tab-list { display: none; }
+    .experiment-tabs .experiment-page {
+      display: block !important;
+      break-before: page;
+      page-break-before: always;
+    }
+  }
+
+
+
+  /* Detailed experiment interpretation report */
+  .diagnosis-report {
+    margin: 28px 0 0 64px;
+    padding: 24px 26px 26px;
+    max-width: calc(100% - 64px);
+    background:
+      linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--amber);
+    border-radius: 14px;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.05);
+  }
+
+  .diagnosis-report .report-eyebrow {
+    margin-bottom: 8px;
+    color: var(--amber);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .diagnosis-report h4 {
+    display: block;
+    margin: 0 0 18px 0;
+    padding: 0 0 14px 0;
+    max-width: none;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+  }
+
+  .diagnosis-report h4::before {
+    display: none;
+  }
+
+  .diagnosis-report h5 {
+    margin: 20px 0 10px 0;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+  } var(--border);
+    border-radius: 0;
+    font-family: var(--serif);
+    font-size: clamp(1.55rem, 3vw, 2.1rem);
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .diagnosis-report h4::before { display: none; }
+
+  .diagnosis-report h5 {
+    margin: 24px 0 9px;
+    color: #7c2d12;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .diagnosis-report p {
+    max-width: 880px;
+    color: var(--text2);
+    font-size: 14px;
+    line-height: 1.78;
+  }
+
+  .diagnosis-report ul,
+  .diagnosis-report ol {
+    margin: 10px 0 18px 20px;
+    padding: 0;
+    color: var(--text2);
+    font-size: 14px;
+    line-height: 1.76;
+  }
+
+  .diagnosis-report li { margin-bottom: 6px; }
+
+  .report-callout {
+    margin: 18px 0;
+    padding: 16px 18px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: 10px;
+  }
+
+  .report-callout p {
+    margin: 0;
+    color: #7c2d12;
+  }
+
+  .report-callout.report-callout-accent {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+  }
+
+  .report-callout.report-callout-accent p {
+    color: #1d4ed8;
+  }
+
+  .next-step-report {
+    border-left-color: var(--green);
+    background:
+      linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+  }
+
+  .next-step-report .report-eyebrow,
+  .next-step-report h5 {
+    color: #047857;
+  }
+
+  .next-step-report .report-callout {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+  }
+
+  .next-step-report .report-callout p {
+    color: #065f46;
+  }
+
+  .next-step-report .code-block {
+    background: #f8fafc;
+  }
+
+  .report-metric-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin: 18px 0 20px;
+  }
+
+  .report-metric {
+    padding: 14px 15px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .report-metric strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+  }
+
+  .report-metric span {
+    color: var(--text3);
+    font-size: 12px;
+  }
+
+  @media (max-width: 620px) {
+    .diagnosis-report {
+      margin-left: 0;
+      max-width: 100%;
+      padding: 21px 20px 23px;
+    }
+  }
+
+
+
+  /* Vertical sidebar navigation for desktop */
+  @media (min-width: 1100px) {
+    body {
+      padding-left: 260px;
+    }
+
+    header,
+    main,
+    footer {
+      width: min(100% - 72px, 1040px);
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    nav {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      bottom: 24px;
+      width: 220px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
+      backdrop-filter: blur(12px);
+      overflow: hidden;
+    }
+
+    nav::before {
+      content: "Report Navigation";
+      display: block;
+      padding: 18px 18px 10px;
+      color: var(--text3);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .nav-inner {
+      width: 100%;
+      height: calc(100% - 42px);
+      margin: 0;
+      padding: 0 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    nav a {
+      display: block;
+      flex: 0 0 auto;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      color: var(--text2);
+      font-size: 10px;
+      line-height: 1.35;
+      white-space: normal;
+    }
+
+    nav a:hover {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .nav-sub {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin: -2px 0 2px 12px;
+      padding-left: 12px;
+      border-left: 1px solid var(--border);
+    }
+
+    .nav-sub a {
+      padding: 7px 10px;
+      color: var(--text3);
+      font-size: 9px;
+      border-radius: 10px;
+    }
+
+    .nav-sub a:hover {
+      color: var(--accent);
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+  }
+
+  /* Keep the navigation horizontal on tablets and phones */
+  @media (max-width: 1099px) {
+    body {
+      padding-left: 0;
+    }
+
+    nav {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      border-radius: 0;
+    }
+
+    .nav-group,
+    .nav-sub {
+      display: contents;
+    }
+  }
+
+
+  /* Collapsible desktop side navigation */
+  .nav-collapse-toggle {
+    display: none;
+  }
+
+  @media (min-width: 1100px) {
+    body {
+      transition: padding-left 0.18s ease;
+    }
+
+    nav {
+      transition: width 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    nav::before {
+      padding-right: 54px;
+    }
+
+    .nav-inner {
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    .nav-collapse-toggle {
+      cursor: pointer;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 48px;
+      padding: 0;
+      color: var(--accent);
+      background: linear-gradient(180deg, transparent 0%, rgba(248, 250, 252, 0.95) 20%, rgba(248, 250, 252, 0.98) 100%);
+      border: 0;
+      border-top: 1px solid var(--border);
+      border-radius: 0;
+      font-family: var(--mono);
+      font-size: 18px;
+      line-height: 1;
+      box-shadow: none;
+      backdrop-filter: blur(8px);
+      transition: all 0.18s ease;
+    }
+
+    .nav-collapse-toggle:hover {
+      background: linear-gradient(180deg, transparent 0%, rgba(239, 246, 255, 0.95) 20%, rgba(239, 246, 255, 0.98) 100%);
+      border-top-color: #bfdbfe;
+      color: #1e40af;
+    }
+
+    .nav-toggle-icon {
+      display: block;
+      transform: translateY(0);
+      transition: transform 0.18s ease;
+    }
+
+    body.nav-collapsed {
+      padding-left: 92px;
+    }
+
+    body.nav-collapsed nav {
+      width: 58px;
+    }
+
+    body.nav-collapsed nav::before {
+      content: "";
+      display: block;
+      height: 0;
+      padding: 0;
+    }
+
+    body.nav-collapsed .nav-inner {
+      opacity: 0;
+      transform: translateX(-10px);
+      pointer-events: none;
+      height: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    body.nav-collapsed .nav-collapse-toggle {
+      top: 50%;
+      bottom: auto;
+      left: 0;
+      right: 0;
+      transform: translateY(-50%);
+      width: 100%;
+      height: 44px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+
+    body.nav-collapsed .nav-collapse-toggle:hover {
+      background: rgba(239, 246, 255, 0.5);
+      border: 0;
+    }
+  }
+
+  @media (max-width: 1099px) {
+    .nav-collapse-toggle {
+      display: none !important;
+    }
+  }
+
+</style>
+</head>
+<body>
+<!-- HEADER -->
+<header>
+<div class="header-inner">
+<div class="header-tag">Medical Imaging · Deep Learning Pipeline</div>
+<h1>Falx-Level CT Slice<br/><em>Experiment Report</em></h1>
+<p style="max-width:580px; color: #64748b; margin-top: 12px; font-size:14px;">Structured documentation for the IAAA Brain CT falx-level classifier: dataset facts, task definition, evaluation protocol, experiment-specific deltas, and a final side-by-side comparison.</p>
+<div class="header-meta">
+<div class="meta-item">
+<span class="meta-label">Dataset</span>
+<span class="meta-value">IAAA Contest BCT</span>
+</div>
+<div class="meta-item">
+<span class="meta-label">Task</span>
+<span class="meta-value">Falx-Level Localization</span>
+</div>
+<div class="meta-item">
+<span class="meta-label">Current Best</span>
+<span class="meta-value">92.57% Balanced Acc.</span>
+</div>
+<div class="meta-item">
+<span class="meta-label">Report Structure</span>
+<span class="status-badge">Experiment-Based</span>
+</div>
+</div>
+</div>
+</header>
+<nav>
+<button aria-expanded="true" aria-label="Collapse navigation" class="nav-collapse-toggle" title="Collapse navigation" type="button">
+<span aria-hidden="true" class="nav-toggle-icon">‹</span>
+</button>
+<div class="nav-inner">
+<a href="#raw-analysis">01 · Raw Data + Analysis and Interpretation</a>
+<a href="#task">02 · Task</a>
+<a href="#evaluation-protocol">03 · Evaluation Protocol</a>
+<div class="nav-group">
+<a href="#experiments-tabbed">04 · Experiments</a>
+<div aria-label="Experiment subsections" class="nav-sub">
+<a href="#exp-01">Exp 1 · Baseline</a>
+<a href="#exp-02">Exp 2 · Regularized</a>
+<a href="#exp-03">Exp 3 · Moderate Reg.</a>
+<a href="#exp-04">Exp 4 · Falx Recall</a>
+<a href="#exp-05">Exp 5 · 2.5D Brain Window</a>
+</div>
+</div>
+<a href="#comparison">05 · Comparison Table</a>
+</div>
+</nav>
+<main>
+<section class="section" id="raw-analysis">
+<div class="section-header">
+<span class="section-num">01</span>
+<h2>Raw Data &amp; Dataset Analysis and Interpretation</h2>
+</div>
+<p class="section-kicker">
+    This section groups the source data description and the inspection findings before any modelling task is introduced.
+    It establishes what the dataset contains, what annotations are available, and which data properties affect modelling.
+  </p>
+<h3>Raw Data</h3>
+<p>
+    The source dataset is the <strong>IAAA Contest Brain CT (BCT) Numpy dataset</strong>,
+    a brain CT dataset curated for the IAAA triage challenge. It contains axial head CT
+    series from 320 unique patients across two distinct scanner sources.
+  </p>
+<div class="card-grid">
+<div class="card">
+<div class="card-label">Total Slices</div>
+<div class="card-value">7,508</div>
+<div class="card-sub">DICOM slices</div>
+</div>
+<div class="card">
+<div class="card-label">Total Series</div>
+<div class="card-value">338</div>
+<div class="card-sub">CT scans</div>
+</div>
+<div class="card">
+<div class="card-label">Unique Patients</div>
+<div class="card-value">320</div>
+<div class="card-sub">De-identified</div>
+</div>
+<div class="card">
+<div class="card-label">Annotated Series</div>
+<div class="card-value">198</div>
+<div class="card-sub">With JSON annotations</div>
+</div>
+</div>
+<hr class="divider"/>
+<h3>Scanner Sources</h3>
+<p>
+    The dataset contains slices from two distinct scanner sources identifiable by their series ID format.
+    This introduces inter-scanner variability (different reconstruction kernels, pixel spacing, z-coordinate conventions)
+    that must be accounted for in training and evaluation.
+  </p>
+<table class="data-table">
+<thead>
+<tr>
+<th>Source</th>
+<th>Series ID Format</th>
+<th>UID Format</th>
+<th>Series Count</th>
+<th>File Naming Convention</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-blue">Source A</span></td>
+<td class="mono-cell">Small integers (e.g. 447, 1011)</td>
+<td class="mono-cell">Long dotted DICOM UID</td>
+<td>103 series</td>
+<td class="mono-cell">{uid}.dcm_processed.npy</td>
+</tr>
+<tr>
+<td><span class="tag-green">Source B</span></td>
+<td class="mono-cell">Large integers (e.g. 271208)</td>
+<td class="mono-cell">Short ID_xxxxxxx format</td>
+<td>74 series (annotated)</td>
+<td class="mono-cell">{uid}_processed.npy</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider"/>
+<h3>Triage Labels (Series-Level)</h3>
+<p>Each series carries a triage classification label applied to all its slices:</p>
+<table class="data-table">
+<thead>
+<tr><th>Class</th><th>Meaning</th><th>Series Count</th><th>Annotated</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td>Non-urgent</td><td>165</td><td>25 of 165</td></tr>
+<tr><td><code>1</code></td><td>Urgent</td><td>60</td><td>60 of 60</td></tr>
+<tr><td><code>2</code></td><td>Critical</td><td>113</td><td>113 of 113</td></tr>
+</tbody>
+</table>
+<hr class="divider"/>
+<h3>Annotation Structure</h3>
+<p>
+    For 198 annotated series, each DICOM slice has a corresponding JSON file containing:
+  </p>
+<div class="code-block"><code><span class="cm">// {series_id}/{SOPInstanceUID}.json</span>
+{
+  <span class="st">"segmentation_rle"</span>: { <span class="cm">// RLE-encoded 512×512 label mask (0=BG, 1–5=hemorrhage types)</span>
+<span class="st">"shape"</span>: [512, 512],
+    <span class="st">"counts"</span>: [0, 129284, 1, 6, ...]
+  },
+  <span class="st">"keypoints"</span>: {           <span class="cm">// [x, y] pixel coords, null if falx not visible on this slice</span>
+<span class="st">"AnteriorFalxAttachment"</span>:  [281, 141],
+    <span class="st">"PosteriorFalxAttachment"</span>: [242, 428],
+    <span class="st">"OutermostPointOfTheFalx"</span>: [273, 249]
+  },
+  <span class="st">"boxes_xywh"</span>: [[156, 338, 42, 40]]  <span class="cm">// skull fracture bounding boxes (empty if none)</span>
+}</code></div>
+<hr class="divider"/>
+<h3>Dataset Analysis and Interpretation</h3>
+<p>Key findings from dataset inspection that informed modelling decisions:</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Perfect keypoint ↔ MLS linkage.</strong> Slices with non-null keypoints in annotation JSONs match exactly with slices where <code>MidlineShiftMM ≠ 0.1</code> in the metadata PKL. <code>0.1</code> is a sentinel for "no keypoints". 1,781 slices across 177 series have valid keypoints.</p>
+</div>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Keypoints are anatomically contiguous.</strong> Keypoints appear only on slices where the falx cerebri is anatomically visible — a contiguous band of 5–27 slices per series (median ~9). They cover the middle portion of each series, not the superior or inferior slices.</p>
+</div>
+<div class="finding">
+<span class="finding-icon">→</span>
+<p class="finding-text"><strong>140 of 165 Class-0 series are completely unannotated.</strong> These are normal scans with no hemorrhage, no fractures, and no keypoints. No annotation files exist because there is nothing to annotate. They are used as true negatives.</p>
+</div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>Two scanner sources with different z-coordinate conventions.</strong> Source A and Source B use entirely different z-position reference frames, resulting in bimodal z-position distributions. Absolute z-position cannot be used as a feature — the model must learn from image content only.</p>
+</div>
+</section>
+<section class="section" id="task">
+<div class="section-header">
+<span class="section-num">02</span>
+<h2>Task Definition</h2>
+</div>
+<p class="section-kicker">
+    After the data is understood, the modelling target is defined: slice-level anatomical classification into Above,
+    Falx-visible, and Below classes.
+  </p>
+<p>
+    The first model in the pipeline is a <strong>falx-level slice classifier</strong>.
+    For each preprocessed CT slice, the model predicts which of three anatomical levels the slice belongs to.
+    This classification is a prerequisite for downstream midline shift estimation, which requires knowing
+    which slices are at the falx level.
+  </p>
+<hr class="divider"/>
+<h3>Class Definitions</h3>
+<table class="data-table">
+<thead>
+<tr><th>Label</th><th>Class Name</th><th>Definition</th><th>Slices</th><th>%</th></tr>
+</thead>
+<tbody>
+<tr>
+<td class="mono-cell">0</td>
+<td><span class="tag-blue">Above</span></td>
+<td>Slices superior to the falx cerebri — vertex and upper parietal regions where the falx is not yet visible</td>
+<td>1,867</td>
+<td class="mono-cell">38.9%</td>
+</tr>
+<tr>
+<td class="mono-cell">1</td>
+<td><span class="tag-green">Falx visible</span></td>
+<td>Slices where the falx cerebri is anatomically visible — annotated with keypoints. The target zone for midline shift measurement</td>
+<td>1,783</td>
+<td class="mono-cell">37.2%</td>
+</tr>
+<tr>
+<td class="mono-cell">2</td>
+<td><span class="tag-amber">Below</span></td>
+<td>Slices inferior to the falx — basal ganglia, posterior fossa, and skull base regions</td>
+<td>1,146</td>
+<td class="mono-cell">23.9%</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider"/>
+<h3>Label Generation</h3>
+<p>
+    Labels were derived directly from the annotation JSON keypoints. A slice is labelled
+    <em>Falx visible</em> (1) if all three falx keypoints are non-null in its JSON.
+    Slices above and below the falx band were labelled using relative position within the series.
+    This process produced <code>falx_labels_master.csv</code> covering 4,796 slices from 177 annotated series
+    (series with at least one keypoint slice).
+  </p>
+<div class="class-bars">
+<div class="class-row">
+<span class="class-name">Above</span>
+<div class="class-bar-bg"><div class="class-bar-fill" style="width:38.9%; background: var(--accent);"></div></div>
+<span class="class-pct">38.9%</span>
+</div>
+<div class="class-row">
+<span class="class-name">Falx visible</span>
+<div class="class-bar-bg"><div class="class-bar-fill" style="width:37.2%; background: var(--green);"></div></div>
+<span class="class-pct">37.2%</span>
+</div>
+<div class="class-row">
+<span class="class-name">Below</span>
+<div class="class-bar-bg"><div class="class-bar-fill" style="width:23.9%; background: var(--amber);"></div></div>
+<span class="class-pct">23.9%</span>
+</div>
+</div>
+</section><section class="section" id="evaluation-protocol">
+<div class="section-header">
+<span class="section-num">03</span>
+<h2>Evaluation Protocol</h2>
+</div>
+<p class="section-kicker">
+    This section defines the metrics once so individual experiment pages can report values without re-explaining the same evaluation logic.
+  </p>
+<table class="data-table">
+<thead>
+<tr><th>Metric</th><th>Role in Report</th><th>Reason</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>Balanced accuracy</td>
+<td>Primary checkpoint and comparison metric</td>
+<td>Averages recall across Above, Falx-visible, and Below so the smaller Below class is not hidden by raw accuracy.</td>
+</tr>
+<tr>
+<td>Raw accuracy</td>
+<td>Secondary validation metric</td>
+<td>Reports total slice-level correctness on the validation set.</td>
+</tr>
+<tr>
+<td>Macro precision / recall / F1</td>
+<td>Class-balanced aggregate summary</td>
+<td>Shows whether performance is balanced across anatomical levels.</td>
+</tr>
+<tr>
+<td>Weighted precision / recall / F1</td>
+<td>Validation-distribution aggregate summary</td>
+<td>Shows expected performance under the observed validation class mix.</td>
+</tr>
+<tr>
+<td>Falx-visible recall</td>
+<td>Downstream-critical metric</td>
+<td>Missed falx-level slices can reduce the quality of midline-shift estimation.</td>
+</tr>
+<tr>
+<td>Train–validation balanced accuracy gap</td>
+<td>Generalization metric</td>
+<td>Tracks memorization and overfitting independently of raw validation score.</td>
+</tr>
+<tr>
+<td>Above ↔ Below cross-boundary errors</td>
+<td>Anatomical safety check</td>
+<td>Confusing superior and inferior slices would indicate severe ordering failure.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="section experiment-tabs" id="experiments-tabbed">
+<div class="section-header">
+<span class="section-num">04</span>
+<h2>Experiments</h2>
+</div>
+<p class="section-kicker">Each experiment page now owns only its experiment-specific setup, results, and interpretation. Shared definitions are kept in earlier sections to avoid repeated explanations.</p>
+<div aria-label="Experiment pages" class="experiment-tab-list" role="tablist">
+<button aria-controls="exp-01" aria-selected="true" class="experiment-tab-button is-active" data-exp-target="exp-01" role="tab" type="button">
+<span>Exp 1</span>
+<strong>EfficientNet-B0 Baseline</strong>
+<em>Complete</em>
+</button>
+<button aria-controls="exp-02" aria-selected="false" class="experiment-tab-button" data-exp-target="exp-02" role="tab" type="button">
+<span>Exp 2</span>
+<strong>Regularized EfficientNet-B0</strong>
+<em>Results Added</em>
+</button>
+<button aria-controls="exp-03" aria-selected="false" class="experiment-tab-button" data-exp-target="exp-03" role="tab" type="button">
+<span>Exp 3</span>
+<strong>Moderate Regularization</strong>
+<em>Results Added</em>
+</button>
+<button aria-controls="exp-04" aria-selected="false" class="experiment-tab-button" data-exp-target="exp-04" role="tab" type="button">
+<span>Exp 4</span>
+<strong>Direct Falx Recall Recovery</strong>
+<em>To be completed</em>
+</button>
+<button aria-controls="exp-05" aria-selected="false" class="experiment-tab-button" data-exp-target="exp-05" role="tab" type="button">
+<span>Exp 5</span>
+<strong>2.5D Brain-Window Context</strong>
+<em>Setup Added</em>
+</button>
+</div>
+<div class="experiment-tab-panels">
+<section aria-labelledby="tab-exp-01" class="experiment-page is-active" data-exp-panel="exp-01" id="exp-01" role="tabpanel">
+<div class="section-header">
+<h2>Experiment 1 — EfficientNet-B0 Baseline</h2>
+</div>
+<div class="experiment-block">
+<div class="experiment-head">
+<div>
+<div class="experiment-title">EfficientNet-B0 · lr 3e-4 · bs 32 · dropout 0.3</div>
+<p class="experiment-subtitle">
+          Baseline falx-level classifier using the 3-channel HU-windowed CT representation and series-level validation split.
+        </p>
+</div>
+<span class="experiment-status">Complete</span>
+</div>
+<div aria-label="Clickable experiment section map" class="experiment-map">
+<a class="experiment-map-node" href="#exp-01-preprocessing">
+<span class="experiment-map-index">SECTION 1</span>
+<span class="experiment-map-label">Preprocessing</span>
+<span class="experiment-map-sub">Slice pipeline, windowing strategy, normalization, resize policy.</span>
+</a>
+<a class="experiment-map-node" href="#exp-01-data-split">
+<span class="experiment-map-index">SECTION 2</span>
+<span class="experiment-map-label">Data Split</span>
+<span class="experiment-map-sub">Train/validation split, leakage checks, scanner-source balance.</span>
+</a>
+<a class="experiment-map-node" href="#exp-01-architecture">
+<span class="experiment-map-index">SECTION 3</span>
+<span class="experiment-map-label">Architecture</span>
+<span class="experiment-map-sub">Backbone, input shape, classification head, trainable parameters.</span>
+</a>
+<a class="experiment-map-node" href="#exp-01-training-strategy">
+<span class="experiment-map-index">SECTION 4</span>
+<span class="experiment-map-label">Strategy of Training</span>
+<span class="experiment-map-sub">How the model was trained, optimizer, scheduler, loss, epochs, and hardware.</span>
+</a>
+<a class="experiment-map-node" href="#exp-01-results">
+<span class="experiment-map-index">SECTION 5</span>
+<span class="experiment-map-label">Results</span>
+<span class="experiment-map-sub">Balanced accuracy, raw accuracy, per-class metrics, confusion matrix.</span>
+</a>
+<a class="experiment-map-node" href="#exp-01-analysis">
+<span class="experiment-map-index">SECTION 6</span>
+<span class="experiment-map-label">Analysis and Interpretation</span>
+<span class="experiment-map-sub">Error patterns, overfitting notes, limitations, and next changes.</span>
+</a>
+<a class="experiment-map-node" href="#exp-01-diagnosis">
+<span class="experiment-map-index">SECTION 7</span>
+<span class="experiment-map-label">Diagnosis</span>
+<span class="experiment-map-sub">Causal explanation of why the observed result happened, based on Results and Analysis.</span>
+</a>
+<a class="experiment-map-node" href="#exp-01-next-step">
+<span class="experiment-map-index">SECTION 8</span>
+<span class="experiment-map-label">Next Step</span>
+<span class="experiment-map-sub">Recommended follow-up experiment, controlled changes, metrics, and success criteria.</span>
+</a>
+</div>
+<hr class="divider"/>
+<h3 data-step="01" id="exp-01-preprocessing">Preprocessing</h3>
+<p>
+    Raw DICOM slices were processed through a full medical imaging preprocessing pipeline.
+    Each slice is stored as a single <code>.npy</code> file of shape <code>(3, 256, 256) float32</code>.
+    The pipeline was applied to all 7,508 slices.
+  </p>
+<div class="pipeline">
+<div class="pipeline-step">
+<div class="step-connector">
+<div class="step-dot">1</div>
+<div class="step-line"></div>
+</div>
+<div class="step-content">
+<div class="step-title">Body Segmentation</div>
+<p class="step-desc">Morphological pipeline with dynamic closing kernel (8mm physical size) to isolate the head region from scanner table and background noise.</p>
+<span class="step-tag tag-blue">morphological ops</span>
+</div>
+</div>
+<div class="pipeline-step">
+<div class="step-connector">
+<div class="step-dot">2</div>
+<div class="step-line"></div>
+</div>
+<div class="step-content">
+<div class="step-title">XY Spacing Normalisation</div>
+<p class="step-desc">Resampled to <strong>0.5 mm/pixel</strong> using linear interpolation. Z-spacing left unchanged to preserve original slice thickness. Corrects for scanner pixel spacing variation (0.398–0.625 mm/pixel in raw data).</p>
+<span class="step-tag tag-blue">linear interpolation</span>
+</div>
+</div>
+<div class="pipeline-step">
+<div class="step-connector">
+<div class="step-dot">3</div>
+<div class="step-line"></div>
+</div>
+<div class="step-content">
+<div class="step-title">Background Masking</div>
+<p class="step-desc">Non-body pixels set to <code>-2048 HU</code> (air equivalent). Ensures background does not contribute to intensity statistics in downstream normalisation.</p>
+<span class="step-tag tag-amber">HU masking</span>
+</div>
+</div>
+<div class="pipeline-step">
+<div class="step-connector">
+<div class="step-dot">4</div>
+<div class="step-line"></div>
+</div>
+<div class="step-content">
+<div class="step-title">Series-Level Bounding Box Crop</div>
+<p class="step-desc">Consistent bounding box computed across all slices in a series, then applied uniformly. Preserves anatomical alignment between slices within the same series.</p>
+<span class="step-tag tag-blue">series-consistent</span>
+</div>
+</div>
+<div class="pipeline-step">
+<div class="step-connector">
+<div class="step-dot">5</div>
+<div class="step-line"></div>
+</div>
+<div class="step-content">
+<div class="step-title">3-Channel HU Windowing</div>
+<p class="step-desc">Each slice is converted to 3 channels encoding complementary tissue contrasts — analogous to RGB for natural images. This multi-window representation is the key input feature for the model.</p>
+<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px;">
+<div style="display: flex; gap: 10px; align-items: center;">
+<span class="step-tag tag-blue" style="min-width:80px; text-align:center;">Channel 0</span>
+<span style="font-size:13px; color: var(--text2);">Brain window — WL 40 / WW 80</span>
+</div>
+<div style="display: flex; gap: 10px; align-items: center;">
+<span class="step-tag tag-green" style="min-width:80px; text-align:center;">Channel 1</span>
+<span style="font-size:13px; color: var(--text2);">Subdural window — WL 80 / WW 200</span>
+</div>
+<div style="display: flex; gap: 10px; align-items: center;">
+<span class="step-tag tag-amber" style="min-width:80px; text-align:center;">Channel 2</span>
+<span style="font-size:13px; color: var(--text2);">Soft tissue window — WL 40 / WW 380</span>
+</div>
+</div>
+</div>
+</div>
+<div class="pipeline-step">
+<div class="step-connector">
+<div class="step-dot">6</div>
+<div class="step-line"></div>
+</div>
+<div class="step-content">
+<div class="step-title">Z-Score Intensity Normalisation</div>
+<p class="step-desc">Computed <strong>per slice, per channel, on tissue pixels only</strong> (background excluded from statistics). Results in approximately zero-mean, unit-variance tensors suitable for neural network input.</p>
+<span class="step-tag tag-green">tissue-only stats</span>
+</div>
+</div>
+<div class="pipeline-step">
+<div class="step-connector">
+<div class="step-dot">7</div>
+<div class="step-line"></div>
+</div>
+<div class="step-content">
+<div class="step-title">Pad + Resize to 256 × 256</div>
+<p class="step-desc">Shorter dimension zero-padded to square before resizing. Preserves aspect ratio — no distortion of anatomical structures. Final tensor shape: <code>(3, 256, 256) float32</code>.</p>
+<span class="step-tag tag-green">aspect-ratio preserved</span>
+</div>
+</div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Output Format</h4>
+<div class="code-block"><code><span class="cm"># One file per slice, organised by series</span>
+{data_dir}/
+└── {series_id}/
+    └── {SOPInstanceUID}.dcm_processed.npy   <span class="cm"># shape: (3, 256, 256), dtype: float32</span>
+<span class="cm"># Total: ~7,508 .npy files across 338 series directories</span></code></div>
+<hr class="divider"/>
+<h3 data-step="02" id="exp-01-data-split">Data Split</h3>
+<p>
+    The split was performed at the <strong>series level</strong> to prevent data leakage.
+    Slices within a series are anatomically adjacent and highly correlated — splitting at the slice
+    level would result in falsely optimistic validation metrics.
+    The split was additionally stratified by scanner source to ensure both sources are
+    represented proportionally in both sets.
+  </p>
+<div class="split-bar">
+<div class="split-train"></div>
+<div class="split-val"></div>
+</div>
+<div class="split-legend">
+<span><span class="dot-blue"></span>Train — 141 series / 3,791 slices (80.3%)</span>
+<span><span class="dot-green"></span>Val — 36 series / 1,005 slices (19.7%)</span>
+</div>
+<hr class="divider"/>
+<table class="data-table" style="margin-top: 16px;">
+<thead>
+<tr><th>Split</th><th>Series</th><th>Slices</th><th>Source A</th><th>Source B</th><th>Above</th><th>Falx visible</th><th>Below</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-blue">Train</span></td>
+<td class="mono-cell">141</td>
+<td class="mono-cell">3,791</td>
+<td class="mono-cell">1,793</td>
+<td class="mono-cell">1,998</td>
+<td class="mono-cell">1,488</td>
+<td class="mono-cell">1,393</td>
+<td class="mono-cell">910</td>
+</tr>
+<tr>
+<td><span class="tag-green">Val</span></td>
+<td class="mono-cell">36</td>
+<td class="mono-cell">1,005</td>
+<td class="mono-cell">489</td>
+<td class="mono-cell">516</td>
+<td class="mono-cell">379</td>
+<td class="mono-cell">390</td>
+<td class="mono-cell">236</td>
+</tr>
+</tbody>
+</table>
+<div class="finding green" style="margin-top: 20px;">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Zero series leakage verified.</strong> No series appears in both train and val sets. Source ratio maintained: ~58/42 (B/A) in both splits.</p>
+</div>
+<hr class="divider"/>
+<h3 data-step="03" id="exp-01-architecture">Architecture</h3>
+<p>
+    A pretrained <strong>EfficientNet-B0</strong> backbone with a custom classification head.
+    ImageNet pretrained weights were used — the 3-channel CT windowing (brain/subdural/soft-tissue)
+    provides analogous multi-channel information to RGB, enabling effective transfer learning.
+  </p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="card">
+<div class="card-label">Backbone</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 6px;">EfficientNet-B0</div>
+<div class="card-sub">ImageNet pretrained</div>
+</div>
+<div class="card">
+<div class="card-label">Total Params</div>
+<div class="card-value">4.0M</div>
+<div class="card-sub">All trainable</div>
+</div>
+<div class="card">
+<div class="card-label">Input Shape</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 6px;">3×256×256</div>
+<div class="card-sub">float32</div>
+</div>
+<div class="card">
+<div class="card-label">Output</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 6px;">3 classes</div>
+<div class="card-sub">Softmax logits</div>
+</div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Classification Head</h4>
+<div class="code-block"><code><span class="cm"># Replaces EfficientNet-B0 default classifier</span>
+model.classifier = nn.Sequential(
+    nn.Dropout(p=<span class="nm">0.3</span>),
+    nn.Linear(in_features=<span class="nm">1280</span>, out_features=<span class="nm">3</span>)
+)</code></div>
+<hr class="divider nested-divider"/>
+<h4>Data Augmentation (Training Only)</h4>
+<table class="data-table">
+<thead>
+<tr><th>Augmentation</th><th>Probability</th><th>Parameters</th><th>Rationale</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>Horizontal flip</td>
+<td class="mono-cell">0.50</td>
+<td>—</td>
+<td>Brain is approximately left-right symmetric</td>
+</tr>
+<tr>
+<td>Random rotation</td>
+<td class="mono-cell">0.50</td>
+<td>±10°</td>
+<td>Accounts for patient head tilt / scanner variation</td>
+</tr>
+<tr>
+<td>Gaussian noise</td>
+<td class="mono-cell">0.30</td>
+<td>σ = 0.02</td>
+<td>Simulates acquisition noise</td>
+</tr>
+<tr>
+<td style="color: var(--text3);">Vertical flip</td>
+<td class="mono-cell" style="color: var(--text3);">—</td>
+<td style="color: var(--text3);">—</td>
+<td style="color: var(--text3);">❌ Not used — anatomically invalid for axial slices</td>
+</tr>
+<tr>
+<td style="color: var(--text3);">Color jitter</td>
+<td class="mono-cell" style="color: var(--text3);">—</td>
+<td style="color: var(--text3);">—</td>
+<td style="color: var(--text3);">❌ Not used — channels are HU windows, not RGB</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider"/>
+<h3 data-step="04" id="exp-01-training-strategy">Strategy of Training</h3>
+<h4>How We Trained</h4>
+<p>
+      Experiment 1 used <strong>full fine-tuning</strong>: all EfficientNet-B0 backbone layers were unfrozen
+      and trained from the first epoch alongside the classification head. No layer freezing, head-only warmup,
+      or staged unfreezing was applied in this baseline run.
+    </p>
+<table class="data-table">
+<thead>
+<tr><th>Component</th><th>Epoch 1 → 30</th><th>Trainable Params</th></tr>
+</thead>
+<tbody>
+<tr>
+<td>EfficientNet-B0 backbone</td>
+<td><span class="tag-blue">Unfrozen — all epochs</span></td>
+<td class="mono-cell">~4.0M</td>
+</tr>
+<tr>
+<td>Classification head</td>
+<td><span class="tag-blue">Unfrozen — all epochs</span></td>
+<td class="mono-cell">~3.8K</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Training Configuration</h4>
+<div class="card-grid">
+<div class="card">
+<div class="card-label">Optimizer</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">AdamW</div>
+<div class="card-sub">lr=3e-4, wd=1e-4</div>
+</div>
+<div class="card">
+<div class="card-label">Scheduler</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Cosine</div>
+<div class="card-sub">T_max=30, η_min=1e-6</div>
+</div>
+<div class="card">
+<div class="card-label">Loss</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">CE + LS</div>
+<div class="card-sub">Label smoothing 0.1</div>
+</div>
+<div class="card">
+<div class="card-label">Batch / Epochs</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">32 / 30</div>
+<div class="card-sub">~119 steps/epoch</div>
+</div>
+<div class="card">
+<div class="card-label">Sampler</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Weighted</div>
+<div class="card-sub">Balances class freq.</div>
+</div>
+<div class="card">
+<div class="card-label">Hardware</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">T4 GPU</div>
+<div class="card-sub">AMP fp16 enabled</div>
+</div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Checkpoint Strategy</h4>
+<p>
+    Best model saved based on <strong>validation balanced accuracy</strong> (not raw accuracy),
+    which is more meaningful under mild class imbalance. Checkpoint saved to
+    <code>{experiment_dir}/best_model.pt</code> whenever val_bal improves.
+  </p>
+<hr class="divider"/>
+<h3 data-step="05" id="exp-01-results">Results</h3>
+<p style="margin-bottom: 24px;">
+  Best checkpoint: <strong>Epoch 23</strong> of 30. Evaluated on the held-out validation set of <strong>1,005 slices from 36 series</strong>.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="result-card highlight"><div class="result-metric">92.57%</div><p class="result-label">Balanced Accuracy</p></div>
+<div class="result-card"><div class="result-metric green">92.64%</div><p class="result-label">Raw Accuracy</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">Epoch 23</div><p class="result-label">Best Checkpoint</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">~8%</div><p class="result-label">Train–Val Bal. Gap</p></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Metric Values</h4>
+<table class="data-table">
+<thead><tr><th>Metric</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Balanced accuracy</td><td class="mono-cell">0.9257</td></tr>
+<tr><td>Raw accuracy</td><td class="mono-cell">0.9264</td></tr>
+<tr><td>Macro precision / recall / F1</td><td class="mono-cell">0.9227 / 0.9257 / 0.9241</td></tr>
+<tr><td>Weighted precision / recall / F1</td><td class="mono-cell">0.9272 / 0.9264 / 0.9267</td></tr>
+<tr><td>Falx-visible recall</td><td class="mono-cell">0.9077</td></tr>
+<tr><td>Train–validation balanced accuracy gap</td><td class="mono-cell">~0.08</td></tr>
+<tr><td>Above ↔ Below cross-boundary errors</td><td class="mono-cell">0</td></tr>
+</tbody>
+</table>
+<div class="finding green" style="margin-top: 20px;">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Result summary.</strong> Experiment 1 is the strongest validation checkpoint so far and has the highest Falx-visible recall, but it also shows the largest train–validation gap.</p>
+</div>
+<hr class="divider nested-divider"/><h4>Per-Class Metrics</h4>
+<table class="data-table">
+<thead>
+<tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th><th>Mean Confidence</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-blue">Above</span></td>
+<td class="mono-cell">0.9756</td>
+<td class="mono-cell">0.9499</td>
+<td class="mono-cell">0.9626</td>
+<td class="mono-cell">379</td>
+<td class="mono-cell">0.8836</td>
+</tr>
+<tr>
+<td><span class="tag-green">Falx visible</span></td>
+<td class="mono-cell">0.9031</td>
+<td class="mono-cell">0.9077</td>
+<td class="mono-cell">0.9054</td>
+<td class="mono-cell">390</td>
+<td class="mono-cell">0.8419</td>
+</tr>
+<tr>
+<td><span class="tag-amber">Below</span></td>
+<td class="mono-cell">0.8893</td>
+<td class="mono-cell">0.9195</td>
+<td class="mono-cell">0.9042</td>
+<td class="mono-cell">236</td>
+<td class="mono-cell">0.8468</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<hr class="divider nested-divider"/><h4>Confusion Matrix</h4>
+<p>Row = true label, Column = predicted label. Values show count and row-normalised percentage.</p>
+<div class="cm-grid">
+<div class="cm-cell cm-header"></div>
+<div class="cm-cell cm-header">Above<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Falx vis.<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Below<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-row-label">Above<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">360</span><span class="cm-pct">95.0%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">19</span><span class="cm-pct">5.0%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-row-label">Falx vis.<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">9</span><span class="cm-pct">2.3%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">354</span><span class="cm-pct">90.8%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">27</span><span class="cm-pct">6.9%</span></div>
+<div class="cm-cell cm-row-label">Below<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">19</span><span class="cm-pct">8.1%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">217</span><span class="cm-pct">91.9%</span></div>
+</div>
+<hr class="divider">
+</hr><h3 data-step="06" id="exp-01-analysis">Analysis and Interpretation</h3>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Zero cross-boundary errors.</strong> The model never confuses Above with Below or vice versa (0 errors in both directions). It correctly understands the full anatomical ordering.</p>
+</div>
+<div class="finding">
+<span class="finding-icon">→</span>
+<p class="finding-text"><strong>All errors are at adjacent class boundaries.</strong> Above↔Falx visible (19+9 errors) and Falx visible↔Below (27+19 errors). These boundaries are genuinely ambiguous — the falx appearance is gradual, not a sharp transition.</p>
+</div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>Overfitting observed.</strong> Training balanced accuracy reaches ~100% by epoch 20 while validation plateaus at ~92%. The ~8% generalisation gap is primarily attributed to the small training set (~3,800 slices) and mild augmentation strategy. Val loss is also noisy due to the small validation set (36 series).</p>
+</div>
+<hr class="divider"/>
+<h3 data-step="07" id="exp-01-diagnosis">Diagnosis</h3>
+<div class="diagnosis-report">
+<div class="report-eyebrow">Causal diagnosis</div>
+<h4>Experiment 1 Diagnosis</h4>
+<h5>Observed Outcome</h5>
+<p>
+    Experiment 1 produced the strongest validation result, but it also produced the clearest train–validation gap.
+    The model learned the broad anatomical ordering correctly, because the analysis shows zero Above ↔ Below
+    cross-boundary errors, but it did not generalize as cleanly as it fit the training set.
+  </p>
+<h5>Primary Cause</h5>
+<p>
+    The result happened because the effective amount of independent training evidence was small relative to the model
+    capacity. Although the training split contained <strong>3,791 slices</strong>, those slices came from only
+    <strong>141 CT series</strong>, and adjacent CT slices inside a series are highly correlated. The model therefore saw
+    many similar examples rather than thousands of fully independent examples.
+  </p>
+<h5>Mechanism</h5>
+<p>
+    Full backbone fine-tuning from epoch 1 allowed the 4M-parameter EfficientNet-B0 to adapt quickly to the training
+    series. That helped the model learn useful falx-level anatomy, but it also made it easy to memorize series-specific
+    cues such as acquisition texture, skull shape, head positioning, and scanner-dependent appearance. Mild augmentation
+    and the weighted sampler likely reinforced this by repeatedly exposing the model to near-duplicate boundary slices,
+    especially from the smaller Below class.
+  </p>
+<h5>Evidence From Analysis</h5>
+<p>
+    The evidence points to overfitting rather than task misunderstanding. Training balanced accuracy reached nearly
+    <strong>100%</strong>, while validation balanced accuracy stopped around <strong>92%</strong>. At the same time, all
+    validation errors remained local boundary errors between adjacent anatomical classes. This means the model understood
+    the anatomical order, but its learned boundary was too dependent on the training series.
+  </p>
+<h5>Diagnostic Conclusion</h5>
+<div class="report-callout report-callout-accent">
+<p>
+      Experiment 1 worked because the pretrained EfficientNet learned strong anatomical cues, but it overfit because a
+      fully unfrozen high-capacity backbone was trained aggressively on a small, highly correlated CT dataset. It is the
+      strongest baseline, but its generalization gap is the central weakness.
+    </p>
+</div>
+</div>
+<hr class="divider"/>
+<h3 data-step="08" id="exp-01-next-step">Next Step</h3>
+<div class="diagnosis-report next-step-report">
+<div class="report-eyebrow">Recommended follow-up experiment</div>
+<h4>Recommended Next Step After Experiment 1</h4>
+<h5>Decision</h5>
+<p>
+    Run <strong>Experiment 2: Regularized EfficientNet-B0 with staged fine-tuning</strong>. The baseline learned the anatomical task well, but its approximately <strong>8%</strong> train–validation balanced accuracy gap suggests that full fine-tuning from epoch 1 was too aggressive for the available number of independent series.
+  </p>
+<h5>Controlled Change</h5>
+<p>
+    Keep the preprocessing, labels, architecture family, validation split, and evaluation metrics fixed. Change only the training regularization strategy: freeze the backbone first, then fine-tune with lower backbone learning rate, stronger dropout/weight decay, normal shuffled sampling, and modest anatomically valid augmentation.
+  </p>
+<h5>Success Criteria</h5>
+<div class="code-block"><code>Validation balanced accuracy ≥ 92.57%
+Falx-visible recall ≥ 0.9077
+Train-validation gap &lt; 8%
+Above ↔ Below errors = 0</code></div>
+<div class="report-callout">
+<p><strong>Rationale:</strong> Because the architecture and preprocessing already work, the next experiment should test whether softer fine-tuning improves generalization before changing the model design.</p>
+</div>
+</div>
+</div>
+</section>
+<section class="experiment-page" data-exp-panel="exp-02" hidden="" id="exp-02" role="tabpanel">
+<div class="section-header">
+<h2>Experiment 2 — Regularized EfficientNet-B0 with Staged Fine-Tuning</h2>
+</div>
+<div class="experiment-block">
+<div class="experiment-head">
+<div>
+<div class="experiment-title">EfficientNet-B0 · staged FT · dropout 0.5 · wd 5e-4</div>
+<p class="experiment-subtitle">
+          Follow-up to Experiment 1 using the same preprocessing, dataset split, and EfficientNet-B0 backbone, but with staged fine-tuning, stronger regularization, normal shuffled sampling, and slightly stronger anatomically safe augmentation.
+        </p>
+</div>
+<span class="experiment-status">Results Added</span>
+</div>
+<div aria-label="Clickable experiment section map" class="experiment-map">
+<a class="experiment-map-node" href="#exp-02-preprocessing">
+<span class="experiment-map-index">SECTION 1</span>
+<span class="experiment-map-label">Preprocessing</span>
+<span class="experiment-map-sub">Same 3-channel HU-windowed CT representation as Experiment 1.</span>
+</a>
+<a class="experiment-map-node" href="#exp-02-data-split">
+<span class="experiment-map-index">SECTION 2</span>
+<span class="experiment-map-label">Data Split</span>
+<span class="experiment-map-sub">Same series-level, source-stratified split for controlled comparison.</span>
+</a>
+<a class="experiment-map-node" href="#exp-02-architecture">
+<span class="experiment-map-index">SECTION 3</span>
+<span class="experiment-map-label">Architecture</span>
+<span class="experiment-map-sub">EfficientNet-B0 with higher dropout classification head.</span>
+</a>
+<a class="experiment-map-node" href="#exp-02-training-strategy">
+<span class="experiment-map-index">SECTION 4</span>
+<span class="experiment-map-label">Strategy of Training</span>
+<span class="experiment-map-sub">Head-only warmup followed by full fine-tuning with differential learning rates.</span>
+</a>
+<a class="experiment-map-node" href="#exp-02-results">
+<span class="experiment-map-index">SECTION 5</span>
+<span class="experiment-map-label">Results</span>
+<span class="experiment-map-sub">Validation metrics, per-class results, confusion matrix, and generalization gap.</span>
+</a>
+<a class="experiment-map-node" href="#exp-02-analysis">
+<span class="experiment-map-index">SECTION 6</span>
+<span class="experiment-map-label">Analysis and Interpretation</span>
+<span class="experiment-map-sub">Interpretation of the regularization tradeoff and Falx-visible recall change.</span>
+</a>
+<a class="experiment-map-node" href="#exp-02-diagnosis">
+<span class="experiment-map-index">SECTION 7</span>
+<span class="experiment-map-label">Diagnosis</span>
+<span class="experiment-map-sub">Causal explanation of why the observed result happened, based on Results and Analysis.</span>
+</a>
+<a class="experiment-map-node" href="#exp-02-next-step">
+<span class="experiment-map-index">SECTION 8</span>
+<span class="experiment-map-label">Next Step</span>
+<span class="experiment-map-sub">Recommended moderate-regularization follow-up.</span>
+</a>
+</div>
+<hr class="divider"/>
+<h3 data-step="01" id="exp-02-preprocessing">Preprocessing</h3>
+<p>
+  Experiment 2 makes <strong>no preprocessing change</strong>. It reuses the same processed <code>(3, 256, 256) float32</code> CT tensors from Experiment 1 so the run isolates the effect of training strategy and regularization.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Controlled input.</strong> Body segmentation, XY spacing normalization, background masking, series-consistent cropping, 3-channel HU windowing, tissue-only z-score normalization, and 256×256 resizing are unchanged from Experiment 1.</p>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Dataset Used</h4>
+<table class="data-table">
+<thead><tr><th>Item</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Total labelled slices</td><td class="mono-cell">4,796</td></tr>
+<tr><td>Total series</td><td class="mono-cell">177</td></tr>
+<tr><td>Class distribution</td><td class="mono-cell">Above 38.9% · Falx visible 37.2% · Below 23.9%</td></tr>
+</tbody>
+</table>
+<h3 data-step="02" id="exp-02-data-split">Data Split</h3>
+<p>
+  Experiment 2 uses the <strong>same series-level, source-stratified train/validation split</strong> as Experiment 1. The repeated split table is intentionally omitted here because the split did not change.
+</p>
+<table class="data-table">
+<thead><tr><th>Split Property</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Train</td><td class="mono-cell">141 series / 3,791 slices</td></tr>
+<tr><td>Validation</td><td class="mono-cell">36 series / 1,005 slices</td></tr>
+<tr><td>Leakage control</td><td>No series appears in both train and validation.</td></tr>
+<tr><td>Comparison purpose</td><td>Same validation population as Experiment 1, enabling direct attribution to training-strategy changes.</td></tr>
+</tbody>
+</table>
+<h3 data-step="03" id="exp-02-architecture">Architecture</h3>
+<p>
+  Experiment 2 keeps the <strong>EfficientNet-B0</strong> backbone and three-class output unchanged. The only architecture-level change is stronger regularization in the classifier head: dropout increases from <code>0.3</code> to <code>0.5</code>.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="card"><div class="card-label">Backbone</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">Unchanged</div><div class="card-sub">EfficientNet-B0</div></div>
+<div class="card"><div class="card-label">Input / Output</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">Unchanged</div><div class="card-sub">3×256×256 → 3</div></div>
+<div class="card"><div class="card-label">Dropout</div><div class="card-value">0.5</div><div class="card-sub">increased from 0.3</div></div>
+<div class="card"><div class="card-label">Stage 1 Trainable</div><div class="card-value">3.8K</div><div class="card-sub">classifier head only</div></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Classification Head</h4>
+<div class="code-block"><code><span class="cm"># Experiment 2 classification head</span>
+model.classifier = nn.Sequential(
+    nn.Dropout(p=<span class="nm">0.5</span>),
+    nn.Linear(in_features=<span class="nm">1280</span>, out_features=<span class="nm">3</span>)
+)</code></div>
+<hr class="divider nested-divider"/>
+<h4>Augmentation Strategy</h4>
+<p>
+  Augmentation is slightly stronger than Experiment 1 but remains anatomically safe: horizontal flip, small rotation, mild translation/scale, mild Gaussian noise, and occasional low-strength blur. Vertical flip, strong crop, color jitter, large rotations, and aggressive elastic deformation remain excluded.
+</p>
+<h3 data-step="04" id="exp-02-training-strategy">Strategy of Training</h3>
+<h4>How We Trained</h4>
+<p>
+      Experiment 2 replaces the aggressive full fine-tuning from Experiment 1 with a two-stage schedule. The first stage trains only the classifier head while the EfficientNet-B0 backbone is frozen. The second stage unfreezes the full model and fine-tunes with differential learning rates.
+    </p>
+<table class="data-table">
+<thead>
+<tr><th>Stage</th><th>Epochs</th><th>Backbone</th><th>Classifier Head</th><th>Learning Rate</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-green">Stage 1</span></td>
+<td class="mono-cell">1–5</td>
+<td>Frozen</td>
+<td>Trainable</td>
+<td class="mono-cell">head lr = 1e-3</td>
+</tr>
+<tr>
+<td><span class="tag-blue">Stage 2</span></td>
+<td class="mono-cell">6–30 planned</td>
+<td>Unfrozen</td>
+<td>Trainable</td>
+<td class="mono-cell">backbone lr = 3e-5; head lr = 1e-4</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Training Configuration</h4>
+<div class="card-grid">
+<div class="card">
+<div class="card-label">Optimizer</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">AdamW</div>
+<div class="card-sub">weight decay = 5e-4</div>
+</div>
+<div class="card">
+<div class="card-label">Scheduler</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Cosine</div>
+<div class="card-sub">stage-specific schedules</div>
+</div>
+<div class="card">
+<div class="card-label">Loss</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">CE + LS</div>
+<div class="card-sub">label smoothing = 0.1</div>
+</div>
+<div class="card">
+<div class="card-label">Batch / Epochs</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">32 / 30</div>
+<div class="card-sub">best checkpoint at epoch 21</div>
+</div>
+<div class="card">
+<div class="card-label">Sampler</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Shuffle</div>
+<div class="card-sub">weighted sampler removed</div>
+</div>
+<div class="card">
+<div class="card-label">Early Stopping</div>
+<div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Patience 5</div>
+<div class="card-sub">min_delta = 1e-4</div>
+</div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Checkpoint Strategy</h4>
+<p>
+      The best model was saved by <strong>validation balanced accuracy</strong>. This is unchanged from Experiment 1 and remains the primary checkpoint metric because class balance matters for the three anatomical levels.
+    </p>
+<hr class="divider"/>
+<h3 data-step="05" id="exp-02-results">Results</h3>
+<p style="margin-bottom: 24px;">
+  Best checkpoint: <strong>Epoch 21</strong> during Stage 2 full fine-tuning. Evaluated on the same held-out validation set of <strong>1,005 slices from 36 series</strong>.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="result-card highlight"><div class="result-metric">92.13%</div><p class="result-label">Balanced Accuracy</p></div>
+<div class="result-card"><div class="result-metric green">92.24%</div><p class="result-label">Raw Accuracy</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">Epoch 21</div><p class="result-label">Best Checkpoint</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">4.02%</div><p class="result-label">Train–Val Bal. Gap</p></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Metric Values</h4>
+<table class="data-table">
+<thead><tr><th>Metric</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Balanced accuracy</td><td class="mono-cell">0.9213</td></tr>
+<tr><td>Raw accuracy</td><td class="mono-cell">0.9224</td></tr>
+<tr><td>Macro precision / recall / F1</td><td class="mono-cell">0.9165 / 0.9213 / 0.9187</td></tr>
+<tr><td>Weighted precision / recall / F1</td><td class="mono-cell">0.9230 / 0.9224 / 0.9225</td></tr>
+<tr><td>Falx-visible recall</td><td class="mono-cell">0.8897</td></tr>
+<tr><td>Train–validation balanced accuracy gap</td><td class="mono-cell">0.0402</td></tr>
+<tr><td>Above ↔ Below cross-boundary errors</td><td class="mono-cell">0</td></tr>
+</tbody>
+</table>
+<div class="finding green" style="margin-top: 20px;">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Result summary.</strong> Experiment 2 reduced the generalization gap while preserving zero Above↔Below errors, but it did not outperform Experiment 1 on validation accuracy or Falx-visible recall.</p>
+</div>
+<hr class="divider nested-divider"/><h4>Per-Class Metrics</h4>
+<table class="data-table">
+<thead>
+<tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th><th>Mean Confidence</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-blue">Above</span></td>
+<td class="mono-cell">0.9707</td>
+<td class="mono-cell">0.9631</td>
+<td class="mono-cell">0.9669</td>
+<td class="mono-cell">379</td>
+<td class="mono-cell">0.8917</td>
+</tr>
+<tr>
+<td><span class="tag-green">Falx visible</span></td>
+<td class="mono-cell">0.9084</td>
+<td class="mono-cell">0.8897</td>
+<td class="mono-cell">0.8990</td>
+<td class="mono-cell">390</td>
+<td class="mono-cell">0.8182</td>
+</tr>
+<tr>
+<td><span class="tag-amber">Below</span></td>
+<td class="mono-cell">0.8704</td>
+<td class="mono-cell">0.9110</td>
+<td class="mono-cell">0.8903</td>
+<td class="mono-cell">236</td>
+<td class="mono-cell">0.8195</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<hr class="divider nested-divider"/><h4>Confusion Matrix</h4>
+<p>Row = true label, Column = predicted label. Values show count and row-normalised percentage.</p>
+<div class="cm-grid">
+<div class="cm-cell cm-header"></div>
+<div class="cm-cell cm-header">Above<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Falx vis.<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Below<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-row-label">Above<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">365</span><span class="cm-pct">96.3%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">14</span><span class="cm-pct">3.7%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-row-label">Falx vis.<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">11</span><span class="cm-pct">2.8%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">347</span><span class="cm-pct">89.0%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">32</span><span class="cm-pct">8.2%</span></div>
+<div class="cm-cell cm-row-label">Below<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">21</span><span class="cm-pct">8.9%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">215</span><span class="cm-pct">91.1%</span></div>
+</div>
+<hr class="divider nested-divider">
+</hr><h3 data-step="06" id="exp-02-analysis">Analysis and Interpretation</h3>
+<p>
+  Experiment 2 was designed as a controlled regularization experiment. The preprocessing pipeline, EfficientNet-B0 backbone, class labels, and series-level validation split were kept unchanged from Experiment 1. Therefore, the performance difference mainly reflects the effect of the new training strategy: staged fine-tuning, stronger dropout, higher weight decay, removal of the weighted sampler, and slightly stronger augmentation.
+</p>
+<p>
+  The best checkpoint was reached at epoch 21, with a validation balanced accuracy of <strong>0.9213</strong> and raw validation accuracy of <strong>0.9224</strong>. This is slightly lower than Experiment 1, which achieved 0.9257 balanced accuracy and 0.9264 raw accuracy. In absolute terms, Experiment 2 correctly classified <strong>927 / 1005</strong> validation slices, compared with 931 / 1005 in Experiment 1. The overall performance drop is small, but it shows that the stronger regularization did not improve the primary validation metric.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Reduced train–validation gap.</strong> The gap decreased from approximately <code>8%</code> in Experiment 1 to <code>4.02%</code> in Experiment 2. This indicates that the new training setup controlled overfitting more effectively and produced a model that was less fitted to the training set.</p>
+</div>
+<p>
+  The class-level results show a mixed effect. The <strong>Above</strong> class improved, with recall increasing to <code>0.9631</code>. However, <strong>Falx-visible</strong> recall decreased to <code>0.8897</code>, and <strong>Below</strong> recall decreased slightly to <code>0.9110</code>. Since Falx-visible slices are the target region for downstream midline-shift estimation, this decrease is important even though the overall accuracy drop is small.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Anatomical consistency preserved.</strong> There were still zero Above ↔ Below cross-boundary errors, meaning the model did not confuse superior slices with inferior slices. Most errors remained local boundary errors between adjacent anatomical classes, especially around the Falx-visible region.</p>
+</div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>Falx-visible recall decreased.</strong> The recall dropped from <code>0.9077</code> in Experiment 1 to <code>0.8897</code> in Experiment 2, which may reduce the number or quality of slices available for downstream midline-shift estimation.</p>
+</div>
+<p>
+  Overall, Experiment 2 improved generalization control but did not improve validation performance. It should be considered a useful regularization ablation, not the current best model.
+</p>
+<h3 data-step="07" id="exp-02-diagnosis">Diagnosis</h3>
+<div class="diagnosis-report">
+<div class="report-eyebrow">Causal diagnosis</div>
+<h4>Experiment 2 Diagnosis</h4>
+<h5>Observed Outcome</h5>
+<p>
+    Experiment 2 reduced the train–validation gap, but it did not improve the main validation metric and it lowered
+    Falx-visible recall. The model remained anatomically consistent, but it became less sensitive to the downstream-critical
+    Falx-visible class.
+  </p>
+<h5>Primary Cause</h5>
+<p>
+    The result happened because the regularization recipe over-corrected the overfitting seen in Experiment 1. Staged
+    fine-tuning, dropout <code>0.5</code>, weight decay <code>5e-4</code>, removal of the weighted sampler, and stronger
+    augmentation reduced memorization, but together they made the classifier too conservative around Falx-visible slices.
+  </p>
+<h5>Mechanism</h5>
+<p>
+    The stronger regularization limited how sharply the model could specialize to subtle falx-boundary features. As a
+    result, it rejected more ambiguous slices as non-Falx, especially near the gradual Falx-visible to Below transition.
+    This improved generalization control, but it shifted the boundary away from Falx-visible recall.
+  </p>
+<h5>Evidence From Analysis</h5>
+<p>
+    The analysis supports this interpretation: the generalization gap dropped from about <strong>8%</strong> to
+    <strong>4.02%</strong>, while Falx-visible recall fell from <code>0.9077</code> to <code>0.8897</code>. Above recall
+    improved, and there were still zero Above ↔ Below errors, so the problem was not global anatomical confusion. The cost
+    was specifically reduced Falx-visible sensitivity.
+  </p>
+<h5>Diagnostic Conclusion</h5>
+<div class="report-callout report-callout-accent">
+<p>
+      Experiment 2 shows that stronger regularization solved part of the overfitting problem, but it did so by suppressing
+      Falx-visible sensitivity. The model generalized more cleanly, but the regularization level was too strong for the
+      target class boundary.
+    </p>
+</div>
+</div>
+<h3 data-step="08" id="exp-02-next-step">Next Step</h3>
+<div class="diagnosis-report next-step-report">
+<div class="report-eyebrow">Recommended follow-up experiment</div>
+<h4>Experiment 3 — Moderate Regularization Adjustment</h4>
+<p>
+    The next experiment should keep the useful parts of Experiment 2 while relaxing the regularization strength. The goal is to recover the stronger Falx-visible recall seen in Experiment 1 while preserving most of the smaller train–validation gap achieved in Experiment 2.
+  </p>
+<h5>Keep Fixed</h5>
+<p>
+    Experiment 3 should keep the same preprocessing, same labels, same EfficientNet-B0 backbone, same validation split, same staged fine-tuning strategy, and the same evaluation metrics. These should remain fixed so the next run stays directly comparable to Experiments 1 and 2.
+  </p>
+<h5>Proposed Changes</h5>
+<p>The main changes should be moderate regularization adjustments:</p>
+<div class="report-metric-strip">
+<div class="report-metric">
+<strong>Dropout</strong>
+<span>0.5 → 0.4</span>
+</div>
+<div class="report-metric">
+<strong>Weight Decay</strong>
+<span>5e-4 → 2e-4 or 1e-4</span>
+</div>
+<div class="report-metric">
+<strong>Label Smoothing</strong>
+<span>0.1 → 0.05</span>
+</div>
+<div class="report-metric">
+<strong>Sampler</strong>
+<span>Keep normal shuffled</span>
+</div>
+</div>
+<p>
+    Additionally, consider mild Falx-visible class weighting in the loss function. The purpose of these changes is to make the model less conservative around the Falx-visible class without returning to the stronger overfitting pattern seen in Experiment 1.
+  </p>
+<h5>Success Criteria</h5>
+<div class="code-block"><code><span class="cm"># Experiment 3 should achieve:</span>
+Validation balanced accuracy  ≥ 0.9257
+Falx-visible recall           ≥ 0.9077
+Train–val balanced acc gap    ≤ 5–6%
+Above ↔ Below errors          = 0</code></div>
+<div class="report-callout">
+<p>
+<strong>Expected outcome:</strong> If Experiment 3 reaches these targets, it would provide a better balance than both earlier runs: stronger Falx-visible sensitivity than Experiment 2 and better generalization control than Experiment 1.
+    </p>
+</div>
+</div>
+</div>
+</section>
+<section class="experiment-page" data-exp-panel="exp-03" hidden="" id="exp-03" role="tabpanel">
+<div class="section-header">
+<h2>Experiment 3 — Moderate Regularization Adjustment</h2>
+</div>
+<div class="experiment-block">
+<div class="experiment-head">
+<div>
+<div class="experiment-title">EfficientNet-B0 · staged FT · dropout 0.4 · wd 2e-4 · LS 0.05 · Falx weight 1.10</div>
+<p class="experiment-subtitle">
+          Controlled follow-up to Experiment 2. This run keeps the same input tensors, split, backbone family, and staged fine-tuning structure while relaxing the regularization strength.
+        </p>
+</div>
+<span class="experiment-status">Results Added</span>
+</div>
+<div aria-label="Clickable experiment section map" class="experiment-map">
+<a class="experiment-map-node" href="#exp-03-preprocessing">
+<span class="experiment-map-index">SECTION 1</span>
+<span class="experiment-map-label">Preprocessing</span>
+<span class="experiment-map-sub">Input tensors held fixed; no repeated pipeline description.</span>
+</a>
+<a class="experiment-map-node" href="#exp-03-data-split">
+<span class="experiment-map-index">SECTION 2</span>
+<span class="experiment-map-label">Data Split</span>
+<span class="experiment-map-sub">Same validation population as Experiments 1 and 2.</span>
+</a>
+<a class="experiment-map-node" href="#exp-03-architecture">
+<span class="experiment-map-index">SECTION 3</span>
+<span class="experiment-map-label">Architecture</span>
+<span class="experiment-map-sub">EfficientNet-B0 retained; classifier dropout changed to 0.4.</span>
+</a>
+<a class="experiment-map-node" href="#exp-03-training-strategy">
+<span class="experiment-map-index">SECTION 4</span>
+<span class="experiment-map-label">Strategy of Training</span>
+<span class="experiment-map-sub">Staged fine-tuning with lighter regularization and mild Falx weighting.</span>
+</a>
+<a class="experiment-map-node" href="#exp-03-results">
+<span class="experiment-map-index">SECTION 5</span>
+<span class="experiment-map-label">Results</span>
+<span class="experiment-map-sub">Metrics, success criteria, per-class results, and confusion matrix.</span>
+</a>
+<a class="experiment-map-node" href="#exp-03-analysis">
+<span class="experiment-map-index">SECTION 6</span>
+<span class="experiment-map-label">Analysis and Interpretation</span>
+<span class="experiment-map-sub">Comparison against Experiments 1 and 2 plus the remaining error mode.</span>
+</a>
+<a class="experiment-map-node" href="#exp-03-diagnosis">
+<span class="experiment-map-index">SECTION 7</span>
+<span class="experiment-map-label">Diagnosis</span>
+<span class="experiment-map-sub">Causal explanation of why the observed result happened, based on Results and Analysis.</span>
+</a>
+<a class="experiment-map-node" href="#exp-03-next-step">
+<span class="experiment-map-index">SECTION 8</span>
+<span class="experiment-map-label">Next Step</span>
+<span class="experiment-map-sub">Focused Exp 4 direction and model-selection rule.</span>
+</a>
+</div>
+<hr class="divider"/>
+<h3 data-step="01" id="exp-03-preprocessing">Preprocessing</h3>
+<p>
+  Experiment 3 makes <strong>no preprocessing change</strong>. It uses the same processed <code>(3, 256, 256) float32</code> CT tensors, so this run tests the training and regularization adjustment only.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Controlled input.</strong> The detailed preprocessing description remains owned by Experiment 1; Experiment 3 only records that those inputs were held fixed.</p>
+</div>
+<h3 data-step="02" id="exp-03-data-split">Data Split</h3>
+<p>
+  Experiment 3 does not alter the split. The same held-out validation set is reused for direct comparison.
+</p>
+<table class="data-table">
+<thead><tr><th>Split Property</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Train</td><td class="mono-cell">141 series / 3,791 slices</td></tr>
+<tr><td>Validation</td><td class="mono-cell">36 series / 1,005 slices</td></tr>
+<tr><td>Leakage control</td><td>No series appears in both train and validation.</td></tr>
+</tbody>
+</table>
+<h3 data-step="03" id="exp-03-architecture">Architecture</h3>
+<p>
+  The backbone and three-class output are unchanged. The architecture-level delta is the classifier dropout setting.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="card"><div class="card-label">Backbone</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">EfficientNet-B0</div><div class="card-sub">unchanged</div></div>
+<div class="card"><div class="card-label">Input / Output</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">3×256×256 → 3</div><div class="card-sub">unchanged</div></div>
+<div class="card"><div class="card-label">Dropout</div><div class="card-value">0.4</div><div class="card-sub">between Exp 1 and Exp 2</div></div>
+<div class="card"><div class="card-label">Stage 2 Trainable</div><div class="card-value">4.0M</div><div class="card-sub">full fine-tuning</div></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Classification Head</h4>
+<div class="code-block"><code><span class="cm"># Experiment 3 classification head</span>
+model.classifier = nn.Sequential(
+    nn.Dropout(p=<span class="nm">0.4</span>),
+    nn.Linear(in_features=<span class="nm">1280</span>, out_features=<span class="nm">3</span>)
+)</code></div>
+<h3 data-step="04" id="exp-03-training-strategy">Strategy of Training</h3>
+<h4>How We Trained</h4>
+<p>
+  Experiment 3 keeps the two-stage schedule from Experiment 2. The controlled changes are lower regularization and mild Falx-visible loss weighting.
+</p>
+<table class="data-table">
+<thead>
+<tr><th>Stage</th><th>Epochs</th><th>Backbone</th><th>Classifier Head</th><th>Learning Rate</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-green">Stage 1</span></td>
+<td class="mono-cell">1–5</td>
+<td>Frozen</td>
+<td>Trainable</td>
+<td class="mono-cell">head lr = 1e-3</td>
+</tr>
+<tr>
+<td><span class="tag-blue">Stage 2</span></td>
+<td class="mono-cell">6–30 planned</td>
+<td>Unfrozen</td>
+<td>Trainable</td>
+<td class="mono-cell">backbone lr = 3e-5; head lr = 1e-4</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Training Configuration</h4>
+<div class="card-grid">
+<div class="card"><div class="card-label">Optimizer</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">AdamW</div><div class="card-sub">weight decay = 2e-4</div></div>
+<div class="card"><div class="card-label">Scheduler</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Cosine</div><div class="card-sub">stage-specific schedules</div></div>
+<div class="card"><div class="card-label">Loss</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">CE + LS</div><div class="card-sub">label smoothing = 0.05</div></div>
+<div class="card"><div class="card-label">Class Weights</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">[1.0, 1.10, 1.0]</div><div class="card-sub">mild Falx emphasis</div></div>
+<div class="card"><div class="card-label">Batch / Epochs</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">32 / 30</div><div class="card-sub">best checkpoint at epoch 23</div></div>
+<div class="card"><div class="card-label">Sampler</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Shuffle</div><div class="card-sub">weighted sampler not used</div></div>
+<div class="card"><div class="card-label">Early Stopping</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Patience 5</div><div class="card-sub">min_delta = 1e-4</div></div>
+<div class="card"><div class="card-label">AMP</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Enabled</div><div class="card-sub">mixed precision training</div></div>
+</div>
+<h3 data-step="05" id="exp-03-results">Results</h3>
+<p style="margin-bottom: 24px;">
+  Best checkpoint: <strong>Epoch 23</strong> during Stage 2 full fine-tuning. Evaluated on the same held-out validation set of <strong>1,005 slices from 36 series</strong>.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="result-card highlight"><div class="result-metric">92.44%</div><p class="result-label">Balanced Accuracy</p></div>
+<div class="result-card"><div class="result-metric green">92.54%</div><p class="result-label">Raw Accuracy</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">Epoch 23</div><p class="result-label">Best Checkpoint</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">4.05%</div><p class="result-label">Train–Val Bal. Gap</p></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Metric Values</h4>
+<table class="data-table">
+<thead><tr><th>Metric</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Balanced accuracy</td><td class="mono-cell">0.9244</td></tr>
+<tr><td>Raw accuracy</td><td class="mono-cell">0.9254</td></tr>
+<tr><td>Macro precision / recall / F1</td><td class="mono-cell">0.9193 / 0.9244 / 0.9216</td></tr>
+<tr><td>Weighted precision / recall / F1</td><td class="mono-cell">0.9261 / 0.9254 / 0.9255</td></tr>
+<tr><td>Falx-visible recall</td><td class="mono-cell">0.8923</td></tr>
+<tr><td>Train balanced accuracy at best checkpoint</td><td class="mono-cell">0.9649</td></tr>
+<tr><td>Train–validation balanced accuracy gap</td><td class="mono-cell">0.0405</td></tr>
+<tr><td>Above ↔ Below cross-boundary errors</td><td class="mono-cell">0</td></tr>
+</tbody>
+</table>
+<div class="finding amber" style="margin-top: 20px;">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>Result summary.</strong> Experiment 3 nearly recovers Experiment 1's overall accuracy, but it does not recover the Falx-visible recall target.</p>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Success Criteria Check</h4>
+<table class="data-table">
+<thead><tr><th>Criterion</th><th>Target</th><th>Experiment 3</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Validation balanced accuracy</td><td class="mono-cell">≥ 0.9257</td><td class="mono-cell">0.9244</td><td><span class="tag-amber">Fail</span></td></tr>
+<tr><td>Falx-visible recall</td><td class="mono-cell">≥ 0.9077</td><td class="mono-cell">0.8923</td><td><span class="tag-amber">Fail</span></td></tr>
+<tr><td>Train–validation balanced accuracy gap</td><td class="mono-cell">≤ 0.0600</td><td class="mono-cell">0.0405</td><td><span class="tag-green">Pass</span></td></tr>
+<tr><td>Above ↔ Below errors</td><td class="mono-cell">0</td><td class="mono-cell">0</td><td><span class="tag-green">Pass</span></td></tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Per-Class Metrics</h4>
+<table class="data-table">
+<thead>
+<tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th><th>Mean Confidence</th></tr>
+</thead>
+<tbody>
+<tr><td><span class="tag-blue">Above</span></td><td class="mono-cell">0.9734</td><td class="mono-cell">0.9657</td><td class="mono-cell">0.9695</td><td class="mono-cell">379</td><td class="mono-cell">0.9184</td></tr>
+<tr><td><span class="tag-green">Falx visible</span></td><td class="mono-cell">0.9134</td><td class="mono-cell">0.8923</td><td class="mono-cell">0.9027</td><td class="mono-cell">390</td><td class="mono-cell">0.8437</td></tr>
+<tr><td><span class="tag-amber">Below</span></td><td class="mono-cell">0.8710</td><td class="mono-cell">0.9153</td><td class="mono-cell">0.8926</td><td class="mono-cell">236</td><td class="mono-cell">0.8395</td></tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Confusion Matrix</h4>
+<p>Row = true label, Column = predicted label. Values show count and row-normalised percentage.</p>
+<div class="cm-grid">
+<div class="cm-cell cm-header"></div>
+<div class="cm-cell cm-header">Above<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Falx vis.<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Below<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-row-label">Above<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">366</span><span class="cm-pct">96.6%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">13</span><span class="cm-pct">3.4%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-row-label">Falx vis.<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">10</span><span class="cm-pct">2.6%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">348</span><span class="cm-pct">89.2%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">32</span><span class="cm-pct">8.2%</span></div>
+<div class="cm-cell cm-row-label">Below<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">20</span><span class="cm-pct">8.5%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">216</span><span class="cm-pct">91.5%</span></div>
+</div>
+<h3 data-step="06" id="exp-03-analysis">Analysis and Interpretation</h3>
+<p>
+  Experiment 3 improves the global validation score over Experiment 2: balanced accuracy increased from <strong>0.9213</strong> to <strong>0.9244</strong>, and raw accuracy increased from <strong>0.9224</strong> to <strong>0.9254</strong>.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Generalization control was retained.</strong> The train–validation balanced accuracy gap stayed low at <code>0.0405</code>, close to Experiment 2's <code>0.0402</code>.</p>
+</div>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Anatomical ordering remained stable.</strong> The model again produced zero Above ↔ Below cross-boundary errors.</p>
+</div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>Falx-visible sensitivity did not recover.</strong> Falx-visible recall is <code>0.8923</code>, below Experiment 1's <code>0.9077</code>. In slice counts, Experiment 3 correctly identifies <strong>348 / 390</strong> true Falx-visible slices.</p>
+</div>
+<p>
+  The remaining error pattern is concentrated at the inferior boundary: <strong>32</strong> true Falx-visible slices are predicted as Below. Compared with Experiment 2, Experiment 3 recovers only one additional Falx-visible true positive, so the mild class weight of <code>1.10</code> was not enough to materially shift this boundary.
+</p>
+<p>
+  Compared with Experiment 1, Experiment 3 is almost tied on total validation correctness — <strong>930 / 1005</strong> versus <strong>931 / 1005</strong> — but it identifies fewer Falx-visible slices. That makes it useful as an ablation, not as the current best model for the downstream pipeline.
+</p>
+<div class="diagnosis-report">
+<div class="report-eyebrow">Technical note</div>
+<h4>Validation Loss Logging Issue</h4>
+<p>
+    During Experiment 3, some validation-loss values appeared as <code>nan</code> in the training log. This is kept outside
+    Diagnosis because it explains a logging and numerical-precision artifact, not why the classifier produced its observed
+    error pattern.
+  </p>
+<p>
+    The validation tensors, labels, predictions, and accuracy metrics were stable. The issue came from computing validation
+    loss in a numerically fragile mixed-precision path under AMP. The fix was to keep AMP for the forward pass while computing
+    validation loss from full-precision logits: <code>loss = criterion(logits.float(), labels)</code>.
+  </p>
+</div><h3 data-step="07" id="exp-03-diagnosis">Diagnosis</h3>
+<div class="diagnosis-report">
+<div class="report-eyebrow">Causal diagnosis</div>
+<h4>Experiment 3 Diagnosis</h4>
+<h5>Observed Outcome</h5>
+<p>
+    Experiment 3 recovered most of the global validation accuracy lost in Experiment 2 and preserved the smaller
+    train–validation gap. However, it still failed to recover the Falx-visible recall target.
+  </p>
+<h5>Primary Cause</h5>
+<p>
+    The result happened because the moderate regularization change improved the overall fit but did not directly correct
+    the inferior Falx-visible boundary. The Falx-visible class weight of <code>1.10</code> was too mild to meaningfully
+    change how the model handled ambiguous slices near the transition into Below.
+  </p>
+<h5>Mechanism</h5>
+<p>
+    Lower dropout, lower weight decay, and lower label smoothing gave the model more flexibility than Experiment 2, which
+    explains the better global accuracy. But the objective still did not penalize Falx-visible misses strongly enough.
+    When slices near the inferior falx boundary looked ambiguous, the model continued to prefer the Below class too often.
+  </p>
+<h5>Evidence From Analysis</h5>
+<p>
+    The analysis shows that <strong>32</strong> true Falx-visible slices were predicted as Below, and Experiment 3 recovered
+    only one additional Falx-visible true positive compared with Experiment 2. The model again produced zero Above ↔ Below
+    errors, so the failure was not coarse anatomical ordering. The unresolved issue was a local Falx-visible to Below
+    boundary calibration problem.
+  </p>
+<h5>Diagnostic Conclusion</h5>
+<div class="report-callout report-callout-accent">
+<p>
+      Experiment 3 is a better balance than Experiment 2 globally, but it still treats the inferior Falx-visible boundary
+      too conservatively. Its failure mode is under-detection of Falx-visible slices, not overfitting, data corruption, or
+      anatomical-order failure.
+    </p>
+</div>
+</div>
+<h3 data-step="08" id="exp-03-next-step">Next Step</h3>
+<div class="diagnosis-report next-step-report">
+<div class="report-eyebrow">Recommended follow-up experiment</div>
+<h4>Experiment 4 — Direct Falx Recall Recovery</h4>
+<p>
+  The next run should target the Falx-visible → Below error mode directly instead of only adjusting regularization strength.
+</p>
+<h5>Recommended Controlled Changes</h5>
+<div class="report-metric-strip">
+<div class="report-metric"><strong>Falx Weight</strong><span>1.10 → 1.20–1.25</span></div>
+<div class="report-metric"><strong>Below Weight</strong><span>optional 1.00 → 0.95</span></div>
+<div class="report-metric"><strong>Dropout</strong><span>0.35–0.40</span></div>
+<div class="report-metric"><strong>Weight Decay</strong><span>1e-4–2e-4</span></div>
+</div>
+<h5>Model-Selection Rule</h5>
+<div class="code-block"><code><span class="cm"># Prefer a constrained checkpoint rule over balanced accuracy alone</span>
+select highest validation balanced accuracy
+subject to:
+  Falx-visible recall &gt;= 0.9077
+  Above ↔ Below errors = 0
+  train–val balanced accuracy gap &lt;= 0.06</code></div>
+<h5>Pipeline-Level Option Reserved for Experiment 5</h5>
+<p>
+  Add series-level probability smoothing after slice inference and enforce a contiguous Falx-visible band. This targets boundary misses without changing the image encoder, but it is intentionally not part of Experiment 4.
+</p>
+<div class="report-callout">
+<p>
+<strong>Decision:</strong> keep Experiment 1 as the current best by downstream-critical Falx-visible recall, and use Experiment 3 as evidence that moderate regularization can preserve cleaner generalization without fully solving the recall problem.
+</p>
+</div>
+</div>
+</div>
+</section>
+<section class="experiment-page" data-exp-panel="exp-04" hidden="" id="exp-04" role="tabpanel">
+<div class="section-header">
+<h2>Experiment 4 — Direct Falx Recall Recovery</h2>
+</div>
+<div class="experiment-block">
+<div class="experiment-head">
+<div>
+<div class="experiment-title">EfficientNet-B0 · staged FT · dropout 0.35 · wd 1e-4 · LS 0.03 · Falx weight 1.25</div>
+<p class="experiment-subtitle">
+          Controlled follow-up to Experiment 3. This run keeps the same input tensors, split, backbone family, staged fine-tuning structure, and evaluation protocol while directly increasing sensitivity to the Falx-visible class. No series-level smoothing or contiguous-band enforcement is implemented in Experiment 4.
+        </p>
+</div>
+<span class="experiment-status">Results Added</span>
+</div>
+<div aria-label="Clickable experiment section map" class="experiment-map">
+<a class="experiment-map-node" href="#exp-04-preprocessing">
+<span class="experiment-map-index">SECTION 1</span>
+<span class="experiment-map-label">Preprocessing</span>
+<span class="experiment-map-sub">Input tensors held fixed; no new image-processing step.</span>
+</a>
+<a class="experiment-map-node" href="#exp-04-data-split">
+<span class="experiment-map-index">SECTION 2</span>
+<span class="experiment-map-label">Data Split</span>
+<span class="experiment-map-sub">Same held-out validation population as Experiments 1–3.</span>
+</a>
+<a class="experiment-map-node" href="#exp-04-architecture">
+<span class="experiment-map-index">SECTION 3</span>
+<span class="experiment-map-label">Architecture</span>
+<span class="experiment-map-sub">EfficientNet-B0 retained; classifier dropout changed to 0.35.</span>
+</a>
+<a class="experiment-map-node" href="#exp-04-training-strategy">
+<span class="experiment-map-index">SECTION 4</span>
+<span class="experiment-map-label">Strategy of Training</span>
+<span class="experiment-map-sub">Staged fine-tuning with Falx-recall-focused class weighting.</span>
+</a>
+<a class="experiment-map-node" href="#exp-04-results">
+<span class="experiment-map-index">SECTION 5</span>
+<span class="experiment-map-label">Results</span>
+<span class="experiment-map-sub">Validation metrics, success criteria, per-class results, and confusion matrix.</span>
+</a>
+<a class="experiment-map-node" href="#exp-04-analysis">
+<span class="experiment-map-index">SECTION 6</span>
+<span class="experiment-map-label">Analysis and Interpretation</span>
+<span class="experiment-map-sub">Interpretation of the Falx recall gain, Below-class tradeoff, and checkpoint-selection behavior.</span>
+</a>
+<a class="experiment-map-node" href="#exp-04-diagnosis">
+<span class="experiment-map-index">SECTION 7</span>
+<span class="experiment-map-label">Diagnosis</span>
+<span class="experiment-map-sub">Causal explanation of why the observed result happened, based on Results and Analysis.</span>
+</a>
+<a class="experiment-map-node" href="#exp-04-next-step">
+<span class="experiment-map-index">SECTION 8</span>
+<span class="experiment-map-label">Next Step</span>
+<span class="experiment-map-sub">Recommended constrained follow-up and Exp 5 smoothing direction.</span>
+</a>
+</div>
+<hr class="divider"/>
+<h3 data-step="01" id="exp-04-preprocessing">Preprocessing</h3>
+<p>
+  Experiment 4 makes <strong>no preprocessing change</strong>. It uses the same processed <code>(3, 256, 256) float32</code> CT tensors as Experiments 1–3. This keeps the experiment focused on model-training behavior rather than image-preprocessing differences.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Controlled input.</strong> Body segmentation, XY spacing normalization, background masking, series-consistent cropping, 3-channel HU windowing, tissue-only z-score normalization, and 256×256 resizing remain unchanged.</p>
+</div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>No sequence post-processing in Exp 4.</strong> Series-level probability smoothing and contiguous Falx-visible band enforcement are intentionally excluded from this run and reserved for Experiment 5.</p>
+</div>
+<h3 data-step="02" id="exp-04-data-split">Data Split</h3>
+<p>
+  Experiment 4 uses the same <strong>series-level, source-stratified split</strong> as the previous runs, preserving direct comparability. This avoids slice leakage and ensures that observed metric changes are attributable to training changes rather than a different validation population.
+</p>
+<table class="data-table">
+<thead><tr><th>Split Property</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Train</td><td class="mono-cell">141 series / 3,791 slices</td></tr>
+<tr><td>Validation</td><td class="mono-cell">36 series / 1,005 slices</td></tr>
+<tr><td>Leakage control</td><td>No series appears in both train and validation.</td></tr>
+<tr><td>Comparison purpose</td><td>Directly comparable against Experiments 1, 2, and 3.</td></tr>
+</tbody>
+</table>
+<h3 data-step="03" id="exp-04-architecture">Architecture</h3>
+<p>
+  The backbone remains <strong>EfficientNet-B0 with ImageNet pretrained weights</strong>. The three-class output remains unchanged. The architecture-level delta is a small relaxation of classifier dropout from <code>0.40</code> in Experiment 3 to <code>0.35</code> in Experiment 4.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="card"><div class="card-label">Backbone</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">EfficientNet-B0</div><div class="card-sub">unchanged</div></div>
+<div class="card"><div class="card-label">Input / Output</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">3×256×256 → 3</div><div class="card-sub">unchanged</div></div>
+<div class="card"><div class="card-label">Dropout</div><div class="card-value">0.35</div><div class="card-sub">relaxed from Exp 3</div></div>
+<div class="card"><div class="card-label">Stage 2 Trainable</div><div class="card-value">4.0M</div><div class="card-sub">full fine-tuning</div></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Classification Head</h4>
+<div class="code-block"><code><span class="cm"># Experiment 4 classification head</span>
+model.classifier = nn.Sequential(
+    nn.Dropout(p=<span class="nm">0.35</span>),
+    nn.Linear(in_features=<span class="nm">1280</span>, out_features=<span class="nm">3</span>)
+)</code></div>
+<h3 data-step="04" id="exp-04-training-strategy">Strategy of Training</h3>
+<h4>How We Trained</h4>
+<p>
+  Experiment 4 keeps the two-stage fine-tuning structure from Experiments 2 and 3. The controlled change is not a new model family; it is a recall-focused adjustment to loss weighting, regularization, and checkpoint selection.
+</p>
+<table class="data-table">
+<thead>
+<tr><th>Stage</th><th>Epochs</th><th>Backbone</th><th>Classifier Head</th><th>Learning Rate</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-green">Stage 1</span></td>
+<td class="mono-cell">1–5</td>
+<td>Frozen</td>
+<td>Trainable</td>
+<td class="mono-cell">head lr = 1e-3</td>
+</tr>
+<tr>
+<td><span class="tag-blue">Stage 2</span></td>
+<td class="mono-cell">6–30 planned</td>
+<td>Unfrozen</td>
+<td>Trainable</td>
+<td class="mono-cell">backbone lr = 3e-5; head lr = 1e-4</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Training Configuration</h4>
+<div class="card-grid">
+<div class="card"><div class="card-label">Optimizer</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">AdamW</div><div class="card-sub">weight decay = 1e-4</div></div>
+<div class="card"><div class="card-label">Scheduler</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Cosine</div><div class="card-sub">stage-specific schedules</div></div>
+<div class="card"><div class="card-label">Loss</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">CE + LS</div><div class="card-sub">label smoothing = 0.03</div></div>
+<div class="card"><div class="card-label">Class Weights</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">[1.0, 1.25, 0.95]</div><div class="card-sub">direct Falx emphasis</div></div>
+<div class="card"><div class="card-label">Batch / Epochs</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">32 / 30</div><div class="card-sub">5 + 25 staged</div></div>
+<div class="card"><div class="card-label">Sampler</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Shuffle</div><div class="card-sub">weighted sampler not used</div></div>
+<div class="card"><div class="card-label">Early Stopping</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Patience 5</div><div class="card-sub">min_delta = 1e-4</div></div>
+<div class="card"><div class="card-label">AMP Fix</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Enabled</div><div class="card-sub">val CE from logits.float()</div></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Checkpoint Selection</h4>
+<p>
+  Experiment 4 changes the checkpoint selection rule so validation balanced accuracy remains the anchor, but Falx-visible recall is explicitly rewarded. This is a <strong>model-selection change only</strong>; it does not alter predictions using sequence smoothing or anatomical band constraints.
+</p>
+<div class="code-block"><code><span class="cm"># Exp 4 checkpoint score</span>
+score = val_bal + 0.15 * falx_recall
+
+<span class="cm"># Penalize unsafe or overfit checkpoints</span>
+if above_below_errors &gt; 0:
+    score -= 0.05 * above_below_errors
+
+if train_val_gap &gt; 0.06:
+    score -= 0.50 * (train_val_gap - 0.06)</code></div>
+<h3 data-step="05" id="exp-04-results">Results</h3>
+<p style="margin-bottom: 24px;">
+  Best checkpoint: <strong>Epoch 7</strong> during Stage 2 full fine-tuning. Evaluated on the same held-out validation set of <strong>1,005 slices from 36 series</strong>.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="result-card highlight"><div class="result-metric">89.69%</div><p class="result-label">Balanced Accuracy</p></div>
+<div class="result-card"><div class="result-metric green">91.04%</div><p class="result-label">Raw Accuracy</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">Epoch 7</div><p class="result-label">Best Checkpoint</p></div>
+<div class="result-card"><div class="result-metric" style="font-size: 28px; padding-top: 6px;">1.51%</div><p class="result-label">Train–Val Bal. Gap</p></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Metric Values</h4>
+<table class="data-table">
+<thead><tr><th>Metric</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Balanced accuracy</td><td class="mono-cell">0.8969</td></tr>
+<tr><td>Raw accuracy</td><td class="mono-cell">0.9104</td></tr>
+<tr><td>Macro precision / recall / F1</td><td class="mono-cell">0.9175 / 0.8969 / 0.9047</td></tr>
+<tr><td>Weighted precision / recall / F1</td><td class="mono-cell">0.9147 / 0.9104 / 0.9104</td></tr>
+<tr><td>Falx-visible recall</td><td class="mono-cell">0.9410</td></tr>
+<tr><td>Train balanced accuracy at best checkpoint</td><td class="mono-cell">0.9120</td></tr>
+<tr><td>Train–validation balanced accuracy gap</td><td class="mono-cell">0.0151</td></tr>
+<tr><td>Above ↔ Below cross-boundary errors</td><td class="mono-cell">0</td></tr>
+<tr><td>Checkpoint selection score</td><td class="mono-cell">1.0381</td></tr>
+</tbody>
+</table>
+<div class="finding amber" style="margin-top: 20px;">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>Result summary.</strong> Experiment 4 successfully recovered Falx-visible recall, but it missed the global balanced-accuracy target because the model over-predicted Falx-visible slices, especially for true Below slices.</p>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Success Criteria Check</h4>
+<table class="data-table">
+<thead><tr><th>Criterion</th><th>Target</th><th>Experiment 4</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Falx-visible recall</td><td class="mono-cell">≥ 0.9077</td><td class="mono-cell">0.9410</td><td><span class="tag-green">Pass</span></td></tr>
+<tr><td>Validation balanced accuracy</td><td class="mono-cell">≥ 0.9244</td><td class="mono-cell">0.8969</td><td><span class="tag-amber">Fail</span></td></tr>
+<tr><td>Train–validation balanced accuracy gap</td><td class="mono-cell">≤ 0.0600</td><td class="mono-cell">0.0151</td><td><span class="tag-green">Pass</span></td></tr>
+<tr><td>Above ↔ Below errors</td><td class="mono-cell">0</td><td class="mono-cell">0</td><td><span class="tag-green">Pass</span></td></tr>
+<tr><td>No series-level smoothing</td><td class="mono-cell">False</td><td class="mono-cell">False</td><td><span class="tag-green">Pass</span></td></tr>
+<tr><td>No contiguous Falx-band rule</td><td class="mono-cell">False</td><td class="mono-cell">False</td><td><span class="tag-green">Pass</span></td></tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Per-Class Metrics</h4>
+<table class="data-table">
+<thead>
+<tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th><th>Mean Confidence</th></tr>
+</thead>
+<tbody>
+<tr><td><span class="tag-blue">Above</span></td><td class="mono-cell">0.9755</td><td class="mono-cell">0.9446</td><td class="mono-cell">0.9598</td><td class="mono-cell">379</td><td class="mono-cell">0.9230</td></tr>
+<tr><td><span class="tag-green">Falx visible</span></td><td class="mono-cell">0.8456</td><td class="mono-cell">0.9410</td><td class="mono-cell">0.8908</td><td class="mono-cell">390</td><td class="mono-cell">0.8880</td></tr>
+<tr><td><span class="tag-amber">Below</span></td><td class="mono-cell">0.9314</td><td class="mono-cell">0.8051</td><td class="mono-cell">0.8636</td><td class="mono-cell">236</td><td class="mono-cell">0.7408</td></tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Confusion Matrix</h4>
+<p>Row = true label, Column = predicted label. Values show count and row-normalised percentage.</p>
+<div class="cm-grid">
+<div class="cm-cell cm-header"></div>
+<div class="cm-cell cm-header">Above<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Falx vis.<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-header">Below<br/><span style="color:var(--text3); font-size:9px;">predicted</span></div>
+<div class="cm-cell cm-row-label">Above<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">358</span><span class="cm-pct">94.5%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">21</span><span class="cm-pct">5.5%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-row-label">Falx vis.<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">9</span><span class="cm-pct">2.3%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">367</span><span class="cm-pct">94.1%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">14</span><span class="cm-pct">3.6%</span></div>
+<div class="cm-cell cm-row-label">Below<br/><span style="font-size:9px;">true</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">0</span><span class="cm-pct">0.0%</span></div>
+<div class="cm-cell cm-off"><span class="cm-val">46</span><span class="cm-pct">19.5%</span></div>
+<div class="cm-cell cm-diag"><span class="cm-val">190</span><span class="cm-pct">80.5%</span></div>
+</div>
+<hr class="divider"/>
+<h3 data-step="06" id="exp-04-analysis">Analysis and Interpretation</h3>
+<p>
+  Experiment 4 achieved its direct recall objective: Falx-visible recall increased to <strong>0.9410</strong>, exceeding both the Exp 1 target of <code>0.9077</code> and the Exp 3 value of <code>0.8923</code>. However, the overall balanced accuracy dropped to <strong>0.8969</strong>, far below the Exp 3 target of <code>0.9244</code>. This means the run is successful as a Falx-recall stress test, but not as the best standalone classifier.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Falx recall was recovered.</strong> The class-weighted loss and recall-aware checkpoint score made the model much less likely to miss true Falx-visible slices. False negatives from Falx-visible to Below decreased to 14 slices, compared with 28 in Experiment 3.</p>
+</div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>The Falx decision region became too wide.</strong> The main failure mode moved to Below → Falx-visible errors: 46 true Below slices were predicted as Falx-visible. This pulled Below recall down to <code>0.8051</code>.</p>
+</div>
+<p>
+  The key interpretation is that Experiment 4 did not simply improve Falx recognition; it shifted the decision boundary toward the Falx-visible class. When the model was uncertain near the Falx/Below boundary, the higher Falx loss weight and recall-aware checkpoint rule encouraged it to choose Falx-visible. This behavior is useful for avoiding missed Falx slices, but it reduces class balance and makes the classifier too liberal.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>Anatomical ordering remained safe.</strong> There were still zero Above ↔ Below errors, so the model did not confuse far-superior and far-inferior slices. The failure mode remained local around adjacent anatomical boundaries.</p>
+</div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>The smaller train–validation gap is not automatically good.</strong> The gap dropped to <code>0.0151</code>, but this happened because train balanced accuracy also dropped to <code>0.9120</code>. This is better interpreted as objective bias or mild underfitting, not improved global generalization.</p>
+</div>
+<p>
+  Overall, Experiment 4 proves that Falx-visible recall can be recovered by direct loss weighting, but the chosen weighting was too aggressive. The run should not replace Experiment 1 or Experiment 3 as the main slice classifier unless a downstream post-processing stage can tolerate or correct the extra false-positive Falx slices.
+</p>
+<hr class="divider"/>
+<h3 data-step="07" id="exp-04-diagnosis">Diagnosis</h3>
+<div class="diagnosis-report">
+<div class="report-eyebrow">Causal diagnosis</div>
+<h4>Experiment 4 Diagnosis</h4>
+<h5>Observed Outcome</h5>
+<p>
+    Experiment 4 recovered Falx-visible recall, but balanced accuracy fell because Below-class recall was damaged. The
+    experiment succeeded at making the model less likely to miss Falx-visible slices, but it did not improve the overall
+    three-class classifier.
+  </p>
+<h5>Primary Cause</h5>
+<p>
+    The result happened because the training objective became too biased toward Falx-visible recall. Increasing the Falx
+    mistake cost and using a recall-aware checkpoint rule pushed the model to favor Falx-visible predictions more often
+    than the validation distribution supported.
+  </p>
+<h5>Mechanism</h5>
+<p>
+    The recall-biased objective expanded the model's practical Falx-visible decision region. That recovered true
+    Falx-visible slices that previous experiments missed, but it also pulled too many inferior boundary slices out of the
+    Below class and into the Falx-visible class. The gain in Falx recall therefore came through a boundary shift rather
+    than a cleaner separation of the three anatomical levels.
+  </p>
+<h5>Evidence From Analysis</h5>
+<p>
+    The analysis shows the expected tradeoff: missed Falx-visible slices decreased, but Below slices were increasingly
+    absorbed into Falx-visible predictions, with <strong>46</strong> true Below slices predicted as Falx-visible. The small
+    train–validation gap should not be read as better generalization here, because both training and validation balanced
+    accuracy were lower. That pattern indicates an objective-biased or mildly underfit classifier, not a stronger model.
+  </p>
+<h5>Diagnostic Conclusion</h5>
+<div class="report-callout report-callout-accent">
+<p>
+      Experiment 4 proves that Falx-visible recall can be recovered by changing the objective, but the chosen bias was too
+      aggressive. It over-expanded the Falx-visible region, improved recall at the wrong cost, and should be treated as a
+      useful ablation rather than the winning model.
+    </p>
+</div>
+</div>
+<hr class="divider"/>
+<h3 data-step="08" id="exp-04-next-step">Next Step</h3>
+<div class="diagnosis-report next-step-report">
+<div class="report-eyebrow">Recommended follow-up experiment</div>
+<h4>Constrained Falx Recall Recovery or Exp 5 Smoothing</h4>
+<p>
+  The next step should preserve the benefit of Falx recall recovery while explicitly protecting Below recall. The simplest model-training follow-up is a softer version of Experiment 4 with a constrained checkpoint rule.
+</p>
+<h5>Recommended Training Variant</h5>
+<div class="code-block"><code><span class="cm"># Softer Falx emphasis</span>
+class_weights = [1.0, 1.15, 1.0]
+dropout = 0.35  <span class="cm"># or 0.40</span>
+weight_decay = 1e-4
+label_smoothing = 0.03  <span class="cm"># or 0.05</span>
+<span class="cm"># Select checkpoint under constraints</span>
+maximize validation_balanced_accuracy
+subject to:
+    falx_recall  &gt;= 0.9077
+    below_recall &gt;= 0.9000
+    above_below_errors == 0</code></div>
+<h5>Pipeline Variant</h5>
+<p>
+  Because all errors remain local boundary errors, Experiment 5 should test series-level probability smoothing and contiguous Falx-visible band enforcement. This may recover the correct anatomical band without forcing the slice encoder to over-predict Falx-visible on individual boundary slices.
+</p>
+<div class="report-callout">
+<p><strong>Decision:</strong> do not promote Experiment 4 as the main model. Use it to set the constraint for the next run: high Falx recall is necessary, but Below recall must be protected.</p>
+</div>
+</div></div>
+</section>
+<section class="experiment-page" data-exp-panel="exp-05" hidden="" id="exp-05" role="tabpanel">
+<div class="section-header">
+<h2>Experiment 5 — 2.5D Brain-Window Falx Classifier</h2>
+</div>
+<div class="experiment-block">
+<div class="experiment-head">
+<div>
+<div class="experiment-title">EfficientNet-B0 · 2.5D input · brain window only · staged FT · dropout 0.35 · wd 1e-4</div>
+<p class="experiment-subtitle">
+          Controlled input-representation follow-up to Experiment 4. This run pivots from a pure 2D multi-window slice representation to a 2.5D neighboring-slice representation while reusing the already-preprocessed tensors. No DICOM preprocessing is rerun.
+        </p>
+</div>
+<span class="experiment-status">Setup Added</span>
+</div>
+<div aria-label="Clickable experiment section map" class="experiment-map">
+<a class="experiment-map-node" href="#exp-05-preprocessing">
+<span class="experiment-map-index">SECTION 1</span>
+<span class="experiment-map-label">Preprocessing</span>
+<span class="experiment-map-sub">No preprocessing rerun; peel brain-window channel and assemble neighboring slices on the fly.</span>
+</a>
+<a class="experiment-map-node" href="#exp-05-data-split">
+<span class="experiment-map-index">SECTION 2</span>
+<span class="experiment-map-label">Data Split</span>
+<span class="experiment-map-sub">Same series-level, source-stratified split for direct comparison.</span>
+</a>
+<a class="experiment-map-node" href="#exp-05-architecture">
+<span class="experiment-map-index">SECTION 3</span>
+<span class="experiment-map-label">Architecture</span>
+<span class="experiment-map-sub">EfficientNet-B0 retained; the three input channels now encode adjacent brain-window slices.</span>
+</a>
+<a class="experiment-map-node" href="#exp-05-training-strategy">
+<span class="experiment-map-index">SECTION 4</span>
+<span class="experiment-map-label">Strategy of Training</span>
+<span class="experiment-map-sub">Staged fine-tuning with softer Falx weighting than Experiment 4.</span>
+</a>
+<a class="experiment-map-node" href="#exp-05-results">
+<span class="experiment-map-index">SECTION 5</span>
+<span class="experiment-map-label">Results</span>
+<span class="experiment-map-sub">Reserved until the run is completed.</span>
+</a>
+<a class="experiment-map-node" href="#exp-05-analysis">
+<span class="experiment-map-index">SECTION 6</span>
+<span class="experiment-map-label">Analysis and Interpretation</span>
+<span class="experiment-map-sub">To be completed after validation metrics are available.</span>
+</a>
+<a class="experiment-map-node" href="#exp-05-diagnosis">
+<span class="experiment-map-index">SECTION 7</span>
+<span class="experiment-map-label">Diagnosis</span>
+<span class="experiment-map-sub">To be completed after results and error patterns are known.</span>
+</a>
+<a class="experiment-map-node" href="#exp-05-next-step">
+<span class="experiment-map-index">SECTION 8</span>
+<span class="experiment-map-label">Next Step</span>
+<span class="experiment-map-sub">To be completed after Experiment 5 is evaluated.</span>
+</a>
+</div>
+<hr class="divider"/>
+<h3 data-step="01" id="exp-05-preprocessing">Preprocessing</h3>
+<p>
+  Experiment 5 makes <strong>no new DICOM preprocessing change</strong>. It reuses the existing processed <code>(3, 256, 256) float32</code> tensors produced by the original pipeline. The change is made only at dataset-loading time: instead of using all three windows from one center slice, the loader extracts the <strong>brain-window channel</strong> from three neighboring slices in the same series.
+</p>
+<div class="finding green">
+<span class="finding-icon">✓</span>
+<p class="finding-text"><strong>On-the-fly 2.5D assembly.</strong> Each training sample is assembled as <code>[previous brain window, center brain window, next brain window]</code>. The target label remains the center-slice falx-level label.</p>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Input Representation Change</h4>
+<table class="data-table">
+<thead><tr><th>Experiment</th><th>Input Channel 0</th><th>Input Channel 1</th><th>Input Channel 2</th><th>Label</th></tr></thead>
+<tbody>
+<tr>
+<td class="mono-cell">Exp 1–4</td>
+<td>Center slice · brain window</td>
+<td>Center slice · subdural window</td>
+<td>Center slice · soft tissue window</td>
+<td>Center slice label</td>
+</tr>
+<tr>
+<td class="mono-cell">Exp 5</td>
+<td>Previous slice · brain window</td>
+<td>Center slice · brain window</td>
+<td>Next slice · brain window</td>
+<td>Center slice label</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Neighbor Selection Rule</h4>
+<p>
+  Neighbor slices are selected within the same series only. The notebook orders slices by <code>z_position</code> when available; otherwise it falls back to <code>SOPInstanceUID</code>. At the first and last slice of a series, the missing neighbor is edge-replicated, so the input tensor remains exactly <code>3×256×256</code> for every sample.
+</p>
+<div class="code-block"><code><span class="cm"># Conceptual input assembly</span>
+center_uid = row[<span class="st">"SOPInstanceUID"</span>]
+prev_uid   = previous UID in the same ordered series, or center_uid at the edge
+next_uid   = next UID in the same ordered series, or center_uid at the edge
+
+x = stack([
+    load(prev_uid)[<span class="nm">0</span>],    <span class="cm"># brain window only</span>
+    load(center_uid)[<span class="nm">0</span>],
+    load(next_uid)[<span class="nm">0</span>],
+])  <span class="cm"># shape: (3, 256, 256)</span>
+y = center_slice_label</code></div>
+<div class="finding amber">
+<span class="finding-icon">⚠</span>
+<p class="finding-text"><strong>Ordering check required.</strong> Because Experiment 5 uses neighboring slices, within-series ordering must be correct. The model does not receive <code>z_position</code> as a feature, but the dataset loader uses it to identify adjacent slices when available.</p>
+</div>
+<hr class="divider"/>
+<h3 data-step="02" id="exp-05-data-split">Data Split</h3>
+<p>
+  Experiment 5 keeps the <strong>same series-level, source-stratified train/validation split</strong> as Experiments 1–4. This is especially important for 2.5D because adjacent slices are explicitly used as input context; slice-level splitting would create direct anatomical leakage.
+</p>
+<table class="data-table">
+<thead><tr><th>Split Property</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Train</td><td class="mono-cell">141 series / 3,791 center-slice samples</td></tr>
+<tr><td>Validation</td><td class="mono-cell">36 series / 1,005 center-slice samples</td></tr>
+<tr><td>Leakage control</td><td>No series appears in both train and validation.</td></tr>
+<tr><td>Neighbor constraint</td><td>Previous and next slices are selected only from the same split because they are selected only within the same series.</td></tr>
+</tbody>
+</table>
+<hr class="divider"/>
+<h3 data-step="03" id="exp-05-architecture">Architecture</h3>
+<p>
+  The architecture remains <strong>EfficientNet-B0</strong> with a three-class classifier. The tensor shape is unchanged at <code>3×256×256</code>, so the ImageNet-pretrained first convolution can still be used without architectural surgery. The semantic meaning of the three channels changes from multi-window contrast to local through-plane anatomical context.
+</p>
+<div class="card-grid" style="grid-template-columns: repeat(4, 1fr);">
+<div class="card"><div class="card-label">Backbone</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">EfficientNet-B0</div><div class="card-sub">ImageNet pretrained</div></div>
+<div class="card"><div class="card-label">Input Shape</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">3×256×256</div><div class="card-sub">prev / center / next</div></div>
+<div class="card"><div class="card-label">Window Used</div><div class="card-value" style="font-size: 18px; margin-bottom: 6px;">Brain only</div><div class="card-sub">channel 0 peeled from .npy</div></div>
+<div class="card"><div class="card-label">Dropout</div><div class="card-value">0.35</div><div class="card-sub">same as Exp 4</div></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Classification Head</h4>
+<div class="code-block"><code><span class="cm"># Experiment 5 classification head</span>
+model.classifier = nn.Sequential(
+    nn.Dropout(p=<span class="nm">0.35</span>),
+    nn.Linear(in_features=<span class="nm">1280</span>, out_features=<span class="nm">3</span>)
+)</code></div>
+<hr class="divider nested-divider"/>
+<h4>Why This Representation</h4>
+<p>
+  The previous experiments used multiple CT windows from a single axial slice. Experiment 5 tests whether immediate superior/inferior context helps resolve gradual anatomical transitions at the Falx-visible boundaries. This targets the dominant local boundary-error pattern without adding a recurrent model, 3D CNN, or post-inference smoothing rule.
+</p>
+<h3 data-step="04" id="exp-05-training-strategy">Strategy of Training</h3>
+<h4>How We Train</h4>
+<p>
+  Experiment 5 keeps the staged fine-tuning recipe from the later experiments, while making the objective less aggressive than Experiment 4. Since the input now contains local anatomical context, the run tests whether context alone can improve Falx-visible boundary decisions before using stronger class weighting or series-level smoothing.
+</p>
+<table class="data-table">
+<thead>
+<tr><th>Stage</th><th>Epochs</th><th>Backbone</th><th>Classifier Head</th><th>Learning Rate</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="tag-green">Stage 1</span></td>
+<td class="mono-cell">1–5</td>
+<td>Frozen</td>
+<td>Trainable</td>
+<td class="mono-cell">head lr = 1e-3</td>
+</tr>
+<tr>
+<td><span class="tag-blue">Stage 2</span></td>
+<td class="mono-cell">6–30 planned</td>
+<td>Unfrozen</td>
+<td>Trainable</td>
+<td class="mono-cell">backbone lr = 3e-5; head lr = 1e-4</td>
+</tr>
+</tbody>
+</table>
+<hr class="divider nested-divider"/>
+<h4>Training Configuration</h4>
+<div class="card-grid">
+<div class="card"><div class="card-label">Optimizer</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">AdamW</div><div class="card-sub">weight decay = 1e-4</div></div>
+<div class="card"><div class="card-label">Scheduler</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Cosine</div><div class="card-sub">stage-specific schedules</div></div>
+<div class="card"><div class="card-label">Loss</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">CE + LS</div><div class="card-sub">label smoothing = 0.03</div></div>
+<div class="card"><div class="card-label">Class Weights</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">[1.0, 1.15, 1.0]</div><div class="card-sub">softer than Exp 4</div></div>
+<div class="card"><div class="card-label">Batch / Epochs</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">32 / 30</div><div class="card-sub">5 + 25 staged schedule</div></div>
+<div class="card"><div class="card-label">Sampler</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Shuffle</div><div class="card-sub">weighted sampler not used</div></div>
+<div class="card"><div class="card-label">Early Stopping</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Patience 5</div><div class="card-sub">min_delta = 1e-4</div></div>
+<div class="card"><div class="card-label">AMP</div><div class="card-value" style="font-size: 18px; margin-bottom: 4px;">Device-aware</div><div class="card-sub">CUDA when available</div></div>
+</div>
+<hr class="divider nested-divider"/>
+<h4>Checkpoint Strategy</h4>
+<p>
+  The checkpoint rule remains validation-driven, with balanced accuracy as the main criterion and a light Falx-visible recall term. This avoids repeating Experiment 4's aggressive recall-forcing behavior while still tracking the downstream-critical class.
+</p>
+<div class="code-block"><code><span class="cm"># Experiment 5 checkpoint intent</span>
+checkpoint_score = val_balanced_accuracy + 0.05 × falx_visible_recall
+
+<span class="cm"># Penalize unsafe behavior during model selection</span>
+if train_val_gap &gt; 0.06:
+    checkpoint_score -= gap_penalty
+if above_below_errors &gt; 0:
+    checkpoint_score -= above_below_error_penalty</code></div>
+<hr class="divider"/>
+<h3 data-step="05" id="exp-05-results">Results</h3>
+<div class="placeholder-panel">
+<h3>To be completed</h3>
+<p>
+  Add best epoch, validation balanced accuracy, raw accuracy, macro/weighted metrics, Falx-visible recall, train–validation gap, per-class metrics, and confusion matrix after Experiment 5 finishes running.
+</p>
+</div>
+<hr class="divider"/>
+<h3 data-step="06" id="exp-05-analysis">Analysis and Interpretation</h3>
+<div class="placeholder-panel">
+<h3>To be completed</h3>
+<p>
+  Add interpretation only after validation metrics and error patterns are available. Do not infer whether 2.5D helped until the completed run is evaluated against Experiments 1–4 on the same split.
+</p>
+</div>
+<hr class="divider"/>
+<h3 data-step="07" id="exp-05-diagnosis">Diagnosis</h3>
+<div class="placeholder-panel">
+<h3>To be completed</h3>
+<p>
+  Add causal diagnosis after the Results and Analysis sections are complete.</p>
+</div>
+<hr class="divider"/>
+<h3 data-step="08" id="exp-05-next-step">Next Step</h3>
+<div class="placeholder-panel">
+<h3>To be completed</h3>
+<p>
+  Add the recommended follow-up after Experiment 5 is evaluated.</p>
+</div>
+</div>
+</section>
+</div>
+</section>
+<section class="section" id="comparison">
+<div class="section-header">
+<span class="section-num">05</span>
+<h2>Experiment Comparison Table</h2>
+</div>
+<p class="section-kicker">
+    This final table is the single place to compare all experiments. New runs should be appended here after their full experiment section is added above.
+  </p>
+<div class="exp-table-wrap">
+<div class="exp-table-header">
+<span class="exp-table-title">experiment comparison</span>
+<span class="exp-count">4 results added · 1 setup added</span>
+</div>
+<table class="data-table" style="margin: 0;">
+<thead>
+<tr>
+<th>Exp</th>
+<th>Status</th>
+<th>Architecture</th>
+<th>Preprocessing</th>
+<th>Split</th>
+<th>Key Training Setup</th>
+<th>Best Epoch</th>
+<th>Val Bal Acc</th>
+<th>Val Acc</th>
+<th>Main Finding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="mono-cell">Exp 1</td>
+<td><span class="tag-green">Complete</span></td>
+<td>EfficientNet-B0, ImageNet pretrained, dropout 0.3</td>
+<td>3-channel HU windows, tissue-only z-score, 256×256</td>
+<td>Series-level, source-stratified, 141/36 series</td>
+<td>Full fine-tuning from epoch 1; AdamW, lr 3e-4, bs 32, 30 epochs, weighted sampler</td>
+<td class="mono-cell">23</td>
+<td class="mono-cell">0.9257</td>
+<td class="mono-cell">0.9264</td>
+<td>Strong baseline; errors only at adjacent anatomical boundaries; overfitting observed.</td>
+</tr>
+<tr>
+<td class="mono-cell">Exp 2</td>
+<td><span class="tag-green">Results Added</span></td>
+<td>EfficientNet-B0, ImageNet pretrained, staged fine-tuning, dropout 0.5</td>
+<td>Same as Exp 1: 3-channel HU windows, tissue-only z-score, 256×256</td>
+<td>Same series-level, source-stratified split, 141/36 series</td>
+<td>Stage 1 head-only warmup; Stage 2 full fine-tuning with differential LR; AdamW, wd 5e-4, bs 32, no weighted sampler, early stopping</td>
+<td class="mono-cell">21</td>
+<td class="mono-cell">0.9213</td>
+<td class="mono-cell">0.9224</td>
+<td>Reduced train/val gap to 4.02% and preserved zero Above↔Below errors, but did not beat Exp 1 and Falx-visible recall decreased to 0.8897.</td>
+</tr>
+<tr>
+<td class="mono-cell">Exp 3</td>
+<td><span class="tag-green">Results Added</span></td>
+<td>EfficientNet-B0, ImageNet pretrained, staged fine-tuning, dropout 0.4</td>
+<td>Same as Exp 1: 3-channel HU windows, tissue-only z-score, 256×256</td>
+<td>Same series-level, source-stratified split, 141/36 series</td>
+<td>Stage 1 head-only warmup; Stage 2 differential LR; AdamW, wd 2e-4, label smoothing 0.05, class weights [1.0, 1.10, 1.0], no weighted sampler</td>
+<td class="mono-cell">23</td>
+<td class="mono-cell">0.9244</td>
+<td class="mono-cell">0.9254</td>
+<td>Nearly recovered global validation accuracy and retained a 4.05% gap, but Falx-visible recall remained below the Exp 1 target at 0.8923.</td>
+</tr>
+<tr>
+<td class="mono-cell">Exp 4</td>
+<td><span class="tag-green">Results Added</span></td>
+<td>EfficientNet-B0, ImageNet pretrained, staged fine-tuning, dropout 0.35</td>
+<td>Same as Exp 1: 3-channel HU windows, tissue-only z-score, 256×256</td>
+<td>Same series-level, source-stratified split, 141/36 series</td>
+<td>Stage 1 head-only warmup; Stage 2 differential LR; AdamW, wd 1e-4, label smoothing 0.03, class weights [1.0, 1.25, 0.95], recall-aware checkpoint score, no series smoothing</td>
+<td class="mono-cell">7</td>
+<td class="mono-cell">0.8969</td>
+<td class="mono-cell">0.9104</td>
+<td>Recovered Falx-visible recall to 0.9410 and preserved zero Above↔Below errors, but over-predicted Falx-visible slices and reduced Below recall to 0.8051.</td>
+</tr>
+<tr>
+<td class="mono-cell">Exp 5</td>
+<td><span class="tag-amber">Setup Added</span></td>
+<td>EfficientNet-B0, ImageNet pretrained, staged fine-tuning, dropout 0.35</td>
+<td>2.5D on-the-fly assembly from existing tensors: previous/center/next brain-window slices; no DICOM preprocessing rerun</td>
+<td>Same series-level, source-stratified split, 141/36 series</td>
+<td>Stage 1 head-only warmup; Stage 2 differential LR; AdamW, wd 1e-4, label smoothing 0.03, class weights [1.0, 1.15, 1.0], no weighted sampler</td>
+<td class="mono-cell">—</td>
+<td class="mono-cell">—</td>
+<td class="mono-cell">—</td>
+<td>Setup added for testing local through-plane anatomical context. Results, analysis, diagnosis, and next step remain to be completed after training.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+<footer>
+<span class="footer-note">IAAA Brain CT Pipeline · Experiment-Based Falx-Level Classifier Report</span>
+<span class="version-badge">v0.7 — Exp 5 Setup Added</span>
+</footer>
+<script>
+(function () {
+  const buttons = Array.from(document.querySelectorAll('.experiment-tab-button'));
+  const panels = Array.from(document.querySelectorAll('[data-exp-panel]'));
+
+  function panelForHash(hash) {
+    if (!hash) return 'exp-01';
+    const clean = hash.replace('#', '');
+    const match = clean.match(/^(exp-\d+)/);
+    return match ? match[1] : 'exp-01';
+  }
+
+  function showExperiment(panelId, updateHash) {
+    panels.forEach(panel => {
+      const active = panel.dataset.expPanel === panelId;
+      panel.classList.toggle('is-active', active);
+      panel.hidden = !active;
+    });
+
+    buttons.forEach(button => {
+      const active = button.dataset.expTarget === panelId;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    if (updateHash) {
+      const target = document.getElementById(panelId);
+      if (target) history.pushState(null, '', '#' + panelId);
+    }
+  }
+
+  buttons.forEach(button => {
+    button.addEventListener('click', () => {
+      showExperiment(button.dataset.expTarget, true);
+      const tabs = document.getElementById('experiments-tabbed');
+      if (tabs) tabs.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  window.addEventListener('hashchange', () => {
+    showExperiment(panelForHash(location.hash), false);
+  });
+
+  const initialPanel = panelForHash(location.hash);
+  showExperiment(initialPanel, false);
+
+  if (location.hash) {
+    window.setTimeout(() => {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }, 0);
+  }
+})();
+</script>
+<script>
+(function () {
+  const toggle = document.querySelector('.nav-collapse-toggle');
+  if (!toggle) return;
+
+  const icon = toggle.querySelector('.nav-toggle-icon');
+  const storageKey = 'falxReportNavCollapsed';
+
+  function setCollapsed(collapsed) {
+    document.body.classList.toggle('nav-collapsed', collapsed);
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+    toggle.setAttribute('title', collapsed ? 'Expand navigation' : 'Collapse navigation');
+    if (icon) icon.textContent = collapsed ? '›' : '‹';
+    try {
+      localStorage.setItem(storageKey, collapsed ? '1' : '0');
+    } catch (error) {
+      /* Ignore storage errors in restricted environments. */
+    }
+  }
+
+  let initialCollapsed = false;
+  try {
+    initialCollapsed = localStorage.getItem(storageKey) === '1';
+  } catch (error) {
+    initialCollapsed = false;
+  }
+  setCollapsed(initialCollapsed);
+
+  toggle.addEventListener('click', function () {
+    setCollapsed(!document.body.classList.contains('nav-collapsed'));
+  });
+})();
+</script>
+</body>
+</html>
