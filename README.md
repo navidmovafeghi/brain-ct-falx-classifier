@@ -8,7 +8,28 @@ estimation** in a brain-CT triage system.
 Built on the IAAA Brain CT (BCT) dataset. The full, illustrated pipeline report —
 dataset analysis, task definition, evaluation protocol, and five iterative
 experiments — is in [`pipeline_report.html`](pipeline_report.html) (open it in a
-browser).
+browser). The Jupyter notebooks for preprocessing and every experiment are under
+[`notebooks/`](notebooks/) with outputs rendered inline.
+
+---
+
+## Repository structure
+
+```
+.
+├── pipeline_report.html              # Full illustrated report (open in a browser)
+├── notebooks/
+│   ├── 01-preprocessing.ipynb        # DICOM → (3, 256, 256) tensor pipeline
+│   ├── exp1-baseline.ipynb           # EfficientNet-B0 baseline (92.57% bal. acc.)
+│   ├── exp2-regularized.ipynb        # Staged fine-tuning + stronger regularization
+│   ├── exp3-moderate-regularization.ipynb
+│   ├── exp4-falx-recall-recovery.ipynb   # Recall-aware checkpointing (Falx recall 0.94)
+│   └── exp5-2p5d-brain-window.ipynb  # 2.5D neighboring-slice input representation
+└── README.md
+```
+
+GitHub renders notebooks directly, so each experiment's code, metrics, and plots are
+viewable in the browser without running anything.
 
 ---
 
