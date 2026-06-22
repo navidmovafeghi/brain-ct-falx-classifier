@@ -9,7 +9,8 @@ Built on the IAAA Brain CT (BCT) dataset. The full, illustrated pipeline report 
 dataset analysis, task definition, evaluation protocol, and five iterative
 experiments — is in [`pipeline_report.html`](pipeline_report.html) (open it in a
 browser). The Jupyter notebooks for preprocessing and every experiment are under
-[`notebooks/`](notebooks/) with outputs rendered inline.
+[`notebooks/`](notebooks/) (outputs cleared; reported results are summarized below
+and in the report).
 
 ---
 
@@ -28,8 +29,9 @@ browser). The Jupyter notebooks for preprocessing and every experiment are under
 └── README.md
 ```
 
-GitHub renders notebooks directly, so each experiment's code, metrics, and plots are
-viewable in the browser without running anything.
+GitHub renders notebooks directly, so each experiment's code is viewable in the
+browser. Notebook outputs are cleared for a clean diff and smaller repo; the metrics
+and plots are captured in the pipeline report.
 
 ---
 
